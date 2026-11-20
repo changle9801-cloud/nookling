@@ -1,0 +1,1034 @@
+{
+  "tinytreats/outdoor/fence_straight": [
+    -0.247,
+    -0.0001,
+    -0.15,
+    1.247,
+    1.277,
+    0.15
+  ],
+  "tinytreats/outdoor/fence_straight_long": [
+    -1.247,
+    -0.0001,
+    -0.15,
+    1.247,
+    1.277,
+    0.15
+  ],
+  "tinytreats/outdoor/fence_post": [
+    -0.247,
+    -0.0001,
+    -0.15,
+    0.247,
+    1.277,
+    0.15
+  ],
+  "tinytreats/outdoor/gate_single": [
+    -2,
+    0.1,
+    -0.1,
+    0,
+    1.1941,
+    0.2051
+  ],
+  "tinytreats/outdoor/tree_large": [
+    -1.4386,
+    -0.3,
+    -1.4186,
+    1.4058,
+    4.4146,
+    1.4186
+  ],
+  "tinytreats/outdoor/bench": [
+    -1,
+    0,
+    -0.7166,
+    1,
+    1.4059,
+    0.6
+  ],
+  "tinytreats/outdoor/bush": [
+    -0.5,
+    0.0,
+    -0.4768,
+    0.5,
+    0.5385,
+    0.4768
+  ],
+  "tinytreats/outdoor/bush_large": [
+    -0.7502,
+    0.0,
+    -0.707,
+    0.7502,
+    0.7592,
+    0.707
+  ],
+  "tinytreats/outdoor/hedge_straight": [
+    -1,
+    -0.0,
+    -0.75,
+    1,
+    1.5,
+    0.75
+  ],
+  "tinytreats/outdoor/flower_A": [
+    -0.2245,
+    -0.02,
+    -0.2245,
+    0.2245,
+    0.1183,
+    0.2245
+  ],
+  "tinytreats/outdoor/flower_B": [
+    -0.1556,
+    -0.02,
+    -0.1796,
+    0.1556,
+    0.0907,
+    0.1167
+  ],
+  "tinytreats/outdoor/fountain": [
+    -2.0,
+    0.0,
+    -2.0,
+    2.0,
+    1.6,
+    2.0
+  ],
+  "tinytreats/outdoor/street_lantern": [
+    -0.4699,
+    -0.2,
+    -0.4699,
+    0.4699,
+    4.3,
+    0.4699
+  ],
+  "tinytreats/outdoor/cobble_stones": [
+    -0.4872,
+    -0.1,
+    -0.495,
+    0.4872,
+    0.05,
+    0.505
+  ],
+  "tinytreats/outdoor/tree": [
+    -1.239,
+    -0.2,
+    -1.1828,
+    1.239,
+    3.4184,
+    1.1828
+  ],
+  "tinytreats/outdoor/grass_A": [
+    -0.3219,
+    -0.0401,
+    -0.3717,
+    0.3219,
+    0.3621,
+    0.1874
+  ],
+  "tinytreats/plants/pot_A_large": [
+    -0.749,
+    0.0,
+    -0.7491,
+    0.7492,
+    1.0,
+    0.7491
+  ],
+  "tinytreats/plants/pot_B_large": [
+    -0.7444,
+    0,
+    -0.7444,
+    0.7444,
+    1.0,
+    0.7444
+  ],
+  "tinytreats/plants/pot_C_large": [
+    -0.75,
+    0.0,
+    -0.7308,
+    0.75,
+    1,
+    0.7308
+  ],
+  "tinytreats/plants/Pot_D_large": [
+    -0.75,
+    0.0,
+    -0.7308,
+    0.75,
+    1,
+    0.7308
+  ],
+  "tinytreats/plants/pothos_plant_medium": [
+    -0.8186,
+    -1.0466,
+    -0.6063,
+    0.8044,
+    1.0074,
+    0.7633
+  ],
+  "tinytreats/plants/yucca_plant_medium": [
+    -0.7437,
+    -0.05,
+    -0.5446,
+    0.6781,
+    1.828,
+    0.7894
+  ],
+  "tinytreats/plants/monstera_plant_small": [
+    -0.5594,
+    -0.044,
+    -0.6564,
+    0.7008,
+    0.981,
+    0.4175
+  ],
+  "tinytreats/plants/watering_can_A": [
+    -0.2976,
+    0.0008,
+    -0.3,
+    0.6024,
+    0.7508,
+    0.3
+  ],
+  "tinytreats/home/countertop_straight_A": [
+    -1.0,
+    0.0,
+    -0.75,
+    1.0,
+    1.0,
+    0.7513
+  ],
+  "tinytreats/home/countertop_straight_B": [
+    -1.0,
+    0.0,
+    -0.75,
+    1.0,
+    1.0,
+    0.7513
+  ],
+  "tinytreats/home/countertop_straight_C": [
+    -1.0,
+    0.0,
+    -0.75,
+    1.0,
+    1.0,
+    0.7513
+  ],
+  "tinytreats/home/countertop_corner_inner": [
+    -0.75,
+    0.0,
+    -0.75,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "tinytreats/home/countertop_sink": [
+    -1.0,
+    0.0,
+    -0.75,
+    1.0,
+    1.7579,
+    0.7513
+  ],
+  "tinytreats/home/countertop_single": [
+    -0.5,
+    0.0,
+    -0.75,
+    0.5,
+    1.0,
+    0.7513
+  ],
+  "tinytreats/home/stove": [
+    -1.0,
+    0.0,
+    -0.75,
+    1.0,
+    1.3,
+    0.9262
+  ],
+  "tinytreats/home/fridge": [
+    -1.0,
+    0.0,
+    -0.5,
+    1.04,
+    3.0,
+    1.1164
+  ],
+  "tinytreats/home/kettle": [
+    -0.4337,
+    0.0,
+    -0.3,
+    0.379,
+    0.5952,
+    0.3
+  ],
+  "tinytreats/home/toaster": [
+    -0.4273,
+    0.0,
+    -0.25,
+    0.4888,
+    0.6,
+    0.25
+  ],
+  "tinytreats/home/dishrack_plates": [
+    -0.375,
+    -0.0,
+    -0.4,
+    0.375,
+    0.7841,
+    0.4
+  ],
+  "tinytreats/home/utensils_cup": [
+    -0.3504,
+    0.0,
+    -0.2,
+    0.295,
+    0.8325,
+    0.2
+  ],
+  "tinytreats/home/pot": [
+    -0.5,
+    0.0,
+    -0.35,
+    0.5,
+    0.4,
+    0.35
+  ],
+  "tinytreats/home/pan": [
+    -0.35,
+    0.0,
+    -0.3484,
+    0.35,
+    0.2,
+    0.6516
+  ],
+  "tinytreats/home/cuttingboard": [
+    -0.5,
+    -0.0,
+    -0.375,
+    0.8,
+    0.1,
+    0.375
+  ],
+  "tinytreats/home/papertowel_holder": [
+    -0.2,
+    0.0,
+    -0.2,
+    0.2,
+    0.8,
+    0.275
+  ],
+  "tinytreats/home/wall_cabinet_straight": [
+    -1.0,
+    0.0,
+    -0.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "tinytreats/home/wall_shelf_kitchen_hooks_decorated": [
+    -1.0,
+    -0.8032,
+    -0.0,
+    1.0,
+    0.0,
+    0.7
+  ],
+  "tinytreats/home/wall_knife_rack": [
+    -0.8,
+    -0.469,
+    0.0,
+    0.8,
+    0.5724,
+    0.1695
+  ],
+  "tinytreats/home/table_C": [
+    -0.75,
+    0.0,
+    -0.75,
+    0.75,
+    0.9999,
+    0.75
+  ],
+  "tinytreats/home/chair": [
+    -0.4,
+    -0.0,
+    -0.518,
+    0.4,
+    1.2196,
+    0.4
+  ],
+  "tinytreats/home/mug_blue": [
+    -0.1863,
+    0.0,
+    -0.1875,
+    0.3256,
+    0.35,
+    0.1875
+  ],
+  "tinytreats/home/plate": [
+    -0.375,
+    0.0,
+    -0.375,
+    0.375,
+    0.1,
+    0.375
+  ],
+  "tinytreats/home/bath": [
+    -1.0,
+    -0.0058,
+    -1.5,
+    1.0,
+    1.602,
+    1.5
+  ],
+  "tinytreats/home/ducky": [
+    -0.1492,
+    -0.01,
+    -0.17,
+    0.1492,
+    0.393,
+    0.2509
+  ],
+  "tinytreats/home/shower": [
+    -0.57,
+    -0.1499,
+    -0.1,
+    0.57,
+    1.8533,
+    1.076
+  ],
+  "tinytreats/home/toilet": [
+    -0.5118,
+    -0.0,
+    -0.0637,
+    0.4966,
+    1.2137,
+    1.2088
+  ],
+  "tinytreats/home/cabinet_bathroom": [
+    -1.0,
+    0.0,
+    -0.65,
+    1.0,
+    1.9779,
+    0.8931
+  ],
+  "tinytreats/home/mirror": [
+    -0.63,
+    -0.75,
+    -0.0,
+    0.63,
+    0.75,
+    0.1
+  ],
+  "tinytreats/home/mat": [
+    -1.0001,
+    0.0,
+    -0.6502,
+    1.0001,
+    0.1,
+    0.6502
+  ],
+  "tinytreats/home/bin": [
+    -0.275,
+    -0.001,
+    -0.275,
+    0.275,
+    0.5,
+    0.275
+  ],
+  "tinytreats/home/plant": [
+    -0.4112,
+    0.0,
+    -0.4112,
+    0.4112,
+    0.6365,
+    0.4112
+  ],
+  "tinytreats/home/toilet_roll_holder": [
+    -0.1126,
+    -0.2789,
+    -0.0,
+    0.4929,
+    0.1495,
+    0.4
+  ],
+  "tinytreats/home/wall_shelf": [
+    -1.0,
+    -0.6,
+    -0.0,
+    1.0,
+    0.0,
+    0.7
+  ],
+  "tinytreats/home/towel_stacked": [
+    -0.401,
+    -0.0,
+    -0.401,
+    0.401,
+    0.6,
+    0.401
+  ],
+  "tinytreats/home/toothbrush_cup_decorated": [
+    -0.1457,
+    0.0,
+    -0.1454,
+    0.144,
+    0.7016,
+    0.1972
+  ],
+  "tinytreats/home/slippers": [
+    -0.3677,
+    -0.0,
+    -0.2996,
+    0.3677,
+    0.2058,
+    0.2902
+  ],
+  "tinytreats/home/fireplace_A": [
+    -1.5,
+    0.0,
+    -0.95,
+    1.5,
+    2.1,
+    0.9
+  ],
+  "tinytreats/home/firewood_stack": [
+    -0.2608,
+    -0.0142,
+    -0.3692,
+    0.2542,
+    0.4408,
+    0.3692
+  ],
+  "tinytreats/home/aquarium": [
+    -1.0,
+    -0.0,
+    -0.45,
+    1.0,
+    1.02,
+    0.45
+  ],
+  "tinytreats/home/tv_cabinet_A": [
+    -1.0,
+    -0.0,
+    -0.41,
+    1.0,
+    1.2,
+    0.6813
+  ],
+  "tinytreats/home/tv_cabinet_B": [
+    -1.0,
+    0.0,
+    -0.45,
+    1.0,
+    1.2,
+    0.5513
+  ],
+  "tinytreats/home/clock_standing": [
+    -0.7113,
+    -0.0,
+    -0.4328,
+    0.7113,
+    3.9492,
+    0.407
+  ],
+  "tinytreats/home/clock_wall_A": [
+    -0.5063,
+    -0.5063,
+    0.0,
+    0.5063,
+    0.5062,
+    0.225
+  ],
+  "tinytreats/home/closet_A": [
+    -1.0,
+    0.0,
+    -0.21,
+    1.0,
+    1.7,
+    0.29
+  ],
+  "tinytreats/home/closet_C": [
+    -0.9,
+    0.0,
+    -0.21,
+    0.9,
+    3.08,
+    0.4413
+  ],
+  "tinytreats/home/chair_A_orange": [
+    -1.0765,
+    0.0,
+    -0.8,
+    1.0765,
+    2.1713,
+    0.8697
+  ],
+  "tinytreats/home/rocking_chair_brown": [
+    -0.5877,
+    0.0047,
+    -0.6426,
+    0.5877,
+    1.5523,
+    0.638
+  ],
+  "tinytreats/home/stool_A_orange": [
+    -0.5636,
+    0.0,
+    -0.3716,
+    0.5636,
+    0.6026,
+    0.3716
+  ],
+  "tinytreats/home/table_A": [
+    -1.25,
+    0.0,
+    -0.75,
+    1.25,
+    0.5,
+    0.75
+  ],
+  "tinytreats/home/table_B_brown": [
+    -0.5,
+    0.0,
+    -0.5,
+    0.5,
+    0.8,
+    0.5
+  ],
+  "tinytreats/home/tray_decorated": [
+    -0.5,
+    -0.0,
+    -0.5,
+    0.5,
+    0.6811,
+    0.5
+  ],
+  "tinytreats/home/book_stack": [
+    -0.425,
+    -0.0135,
+    -0.2604,
+    0.3051,
+    0.4556,
+    0.2621
+  ],
+  "tinytreats/home/flower_vase_orange_decorated": [
+    -0.2534,
+    -0.0,
+    -0.2882,
+    0.3041,
+    0.7916,
+    0.2116
+  ],
+  "tinytreats/home/lamp_table_orange": [
+    -0.35,
+    -0.0,
+    -0.35,
+    0.35,
+    0.9,
+    0.35
+  ],
+  "tinytreats/home/lamp_standing_B_orange": [
+    -0.6,
+    -0.0,
+    -0.6,
+    0.6,
+    2.8829,
+    0.6
+  ],
+  "tinytreats/home/record_player_brown": [
+    -0.585,
+    -0.0,
+    -0.52,
+    0.585,
+    0.4217,
+    0.52
+  ],
+  "tinytreats/home/radiator_A": [
+    -0.9777,
+    -0.0025,
+    -0.1392,
+    0.9757,
+    1.4215,
+    0.1392
+  ],
+  "tinytreats/home/rug_A_large": [
+    -2.5,
+    0.0,
+    -1.5,
+    2.5,
+    0.1,
+    1.5
+  ],
+  "tinytreats/home/rug_B_large_orange": [
+    -1.5,
+    0.0,
+    -1.5,
+    1.5,
+    0.1,
+    1.5
+  ],
+  "tinytreats/home/mirror_A": [
+    -0.75,
+    -1.0,
+    -0.0,
+    0.75,
+    1.0,
+    0.2
+  ],
+  "tinytreats/home/wall_shelf_brown": [
+    -1.0,
+    -0.0,
+    -0.0,
+    1.0,
+    0.4333,
+    0.7
+  ],
+  "tinytreats/home/candles": [
+    -0.2382,
+    -0.004,
+    -0.1995,
+    0.1987,
+    0.6561,
+    0.145
+  ],
+  "tinytreats/home/closet_blue": [
+    -1.0,
+    0.0,
+    -0.7,
+    1.0,
+    1.5,
+    0.7696
+  ],
+  "tinytreats/home/closet_pink": [
+    -1.0,
+    0.0,
+    -0.7,
+    1.0,
+    1.5,
+    0.7696
+  ],
+  "tinytreats/home/closet_yellow": [
+    -1.0,
+    0.0,
+    -0.7,
+    1.0,
+    1.5,
+    0.7696
+  ],
+  "tinytreats/home/nightstand_blue": [
+    -0.5,
+    0.0,
+    -0.45,
+    0.5,
+    1.0,
+    0.5196
+  ],
+  "tinytreats/home/nightstand_pink": [
+    -0.5,
+    0.0,
+    -0.45,
+    0.5,
+    1.0,
+    0.5196
+  ],
+  "tinytreats/home/nightstand_yellow": [
+    -0.5,
+    0.0,
+    -0.45,
+    0.5,
+    1.0,
+    0.5196
+  ],
+  "tinytreats/home/lamp_A": [
+    -0.3709,
+    -0.0017,
+    -0.3709,
+    0.3709,
+    0.9,
+    0.3709
+  ],
+  "tinytreats/home/alarm_clock": [
+    -0.325,
+    -0.02,
+    -0.2081,
+    0.325,
+    0.58,
+    0.1419
+  ],
+  "tinytreats/home/teddy_bear": [
+    -0.4,
+    -0.0245,
+    -0.2277,
+    0.4,
+    0.7755,
+    0.3723
+  ],
+  "tinytreats/home/soccer_ball": [
+    -0.3,
+    -0.0081,
+    -0.3,
+    0.3,
+    0.5919,
+    0.3
+  ],
+  "tinytreats/home/piggybank": [
+    -0.2999,
+    -0.0205,
+    -0.3972,
+    0.3001,
+    0.5795,
+    0.4028
+  ],
+  "tinytreats/home/play_block_A": [
+    -0.2,
+    0.0,
+    -0.2,
+    0.2,
+    0.4,
+    0.2
+  ],
+  "tinytreats/home/play_block_C": [
+    -0.2,
+    0.0,
+    -0.2,
+    0.2,
+    0.4,
+    0.2
+  ],
+  "tinytreats/home/play_block_E": [
+    -0.2,
+    0.0,
+    -0.2,
+    0.2,
+    0.4,
+    0.2
+  ],
+  "tinytreats/home/poster": [
+    -0.4962,
+    -0.4669,
+    -0.0336,
+    0.4962,
+    0.446,
+    0.1772
+  ],
+  "tinytreats/home/mat_bedroom": [
+    -1.0,
+    0.0,
+    -1.0,
+    1.0,
+    0.1,
+    1.0
+  ],
+  "tinytreats/home/book_stacked": [
+    -0.288,
+    -0.0,
+    -0.3049,
+    0.2981,
+    0.75,
+    0.2841
+  ],
+  "tinytreats/home/monstera_plant_medium_potted": [
+    -0.974,
+    0.0008,
+    -0.9912,
+    1.0495,
+    2.0392,
+    1.2326
+  ],
+  "tinytreats/home/sansevieria_plant_medium_potted": [
+    -0.618,
+    0.0008,
+    -0.4872,
+    0.5893,
+    2.2444,
+    0.4872
+  ],
+  "tinytreats/home/sansevieria_plant_small_potted": [
+    -0.3501,
+    0.0004,
+    -0.2436,
+    0.3654,
+    1.059,
+    0.2945
+  ],
+  "tinytreats/home/yucca_plant_medium_potted": [
+    -0.7437,
+    0.0008,
+    -0.5446,
+    0.6781,
+    2.328,
+    0.7894
+  ],
+  "tinytreats/home/zzplant_plant_medium_potted": [
+    -0.5,
+    0.0008,
+    -0.4872,
+    0.6766,
+    1.985,
+    0.5156
+  ],
+  "tinytreats/home/zzplant_plant_small_potted": [
+    -0.25,
+    0.0004,
+    -0.2799,
+    0.25,
+    1.3217,
+    0.2755
+  ],
+  "tinytreats/home/cacti_plant_pot_large": [
+    -0.7444,
+    0.0,
+    -0.7444,
+    0.7444,
+    1.0353,
+    0.7444
+  ],
+  "tinytreats/home/succulent_plant_pot_large": [
+    -0.7444,
+    0.0,
+    -0.7444,
+    0.7444,
+    0.6802,
+    0.7444
+  ],
+  "tinytreats/home/watering_can_B": [
+    -0.4825,
+    0.0008,
+    -0.3,
+    0.6675,
+    0.6508,
+    0.3
+  ],
+  "tinytreats/home/swing_A_large": [
+    -3.0,
+    -0.0342,
+    -1.5325,
+    3.0,
+    3.9075,
+    1.5325
+  ],
+  "tinytreats/home/sandbox_square_decorated": [
+    -2.03,
+    0.0,
+    -2.03,
+    2.03,
+    0.9622,
+    2.03
+  ],
+  "tinytreats/home/picnic_table": [
+    -1.0,
+    0.0,
+    -1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "tinytreats/home/spring_horse_A": [
+    -0.5,
+    0.0,
+    -1.1258,
+    0.5,
+    2.2991,
+    1.2221
+  ],
+  "tinytreats/home/seesaw_large": [
+    -0.77,
+    0.0,
+    -2.7,
+    0.77,
+    0.95,
+    2.7
+  ],
+  "tinytreats/home/picnic_blanket_red": [
+    -2.4633,
+    -0.1,
+    -2.043,
+    2.5367,
+    -0.0,
+    1.957
+  ],
+  "tinytreats/home/picnic_basket_round": [
+    -0.606,
+    0.0,
+    -0.4701,
+    0.606,
+    1.0336,
+    0.4701
+  ],
+  "tinytreats/home/plate_A": [
+    -0.375,
+    0.0,
+    -0.375,
+    0.375,
+    0.1,
+    0.375
+  ],
+  "tinytreats/home/apple": [
+    -0.2194,
+    -0.0,
+    -0.2194,
+    0.2194,
+    0.3555,
+    0.2194
+  ],
+  "tinytreats/home/thermos": [
+    -0.3413,
+    -0.0,
+    -0.2068,
+    0.203,
+    0.6996,
+    0.2068
+  ],
+  "tinytreats/home/sandwich": [
+    -0.3108,
+    0.0,
+    -0.31,
+    0.3116,
+    0.4362,
+    0.314
+  ],
+  "tinytreats/home/cooler": [
+    -0.815,
+    0.0,
+    -0.6389,
+    0.8151,
+    0.9041,
+    0.4382
+  ],
+  "tinytreats/outdoor/trashcan": [
+    -0.5,
+    -0.0,
+    -0.5,
+    0.5,
+    1.1429,
+    0.5
+  ],
+  "tinytreats/outdoor/bird": [
+    -0.2217,
+    -0.0,
+    -0.2674,
+    0.2205,
+    0.4404,
+    0.2826
+  ],
+  "tinytreats/outdoor/hedge_corner": [
+    -0.7262,
+    -0.0,
+    -0.7265,
+    2.0235,
+    1.5,
+    2.0235
+  ],
+  "tinytreats/outdoor/mailbox": [
+    -0.2698,
+    0.0,
+    -0.175,
+    0.2829,
+    2.1,
+    1.0783
+  ]
+}

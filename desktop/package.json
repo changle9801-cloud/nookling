@@ -1,0 +1,13 @@
+{
+  "name": "nookling-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "小窝的桌面小人：右下角的一个她，跟着她在家里的样子动（lively.md, 117）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "44.10.2"
+  }
+}

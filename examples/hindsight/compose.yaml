@@ -1,0 +1,32 @@
+name: nookling-hindsight
+services:
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:1.2.0@sha256:19d0c08f3df79acac29384826419a1ca158129e81ec527cdcbd8c97ff4ef76da
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HINDSIGHT_PORT:-18888}:8888"
+    shm_size: 512m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # the home's relay (谁来处理), also on Linux
+    mem_limit: 3g
+    cpus: 2
+    stop_grace_period: 75s
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_LLM_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_LLM_MODEL:?Set the model to use for extraction}
+      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_BASE_URL:-https://api.deepseek.com/v1}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_API_KEY:?Set the model API key in your environment}
+      HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
+      HINDSIGHT_API_LLM_MAX_RETRIES: "1"
+      HINDSIGHT_API_LLM_TIMEOUT: "90"
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER: onnx
+      HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_ID: intfloat/multilingual-e5-small
+      HINDSIGHT_API_EMBEDDINGS_ONNX_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_ONNX_PASSAGE_PREFIX: "passage: "
+      HINDSIGHT_API_WORKER_ID: nookling-hindsight
+    volumes:
+      - data:/home/hindsight/.pg0
+      - model-cache:/home/hindsight/.cache
+volumes:
+  data:
+  model-cache:

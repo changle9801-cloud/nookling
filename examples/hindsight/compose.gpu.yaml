@@ -1,0 +1,64 @@
+# Optional overlay: docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# Prepare the pinned public model in the existing cache as described in README.md.
+services:
+  hindsight:
+    depends_on:
+      reranker:
+        condition: service_healthy
+    environment:
+      HINDSIGHT_API_RERANKER_PROVIDER: tei
+      HINDSIGHT_API_RERANKER_TEI_URL: http://hindsight-reranker:80
+      HINDSIGHT_API_RERANKER_TEI_BATCH_SIZE: "128"
+      HINDSIGHT_API_RERANKER_TEI_MAX_CONCURRENT: "4"
+      HINDSIGHT_API_RERANKER_TEI_HTTP_TIMEOUT: "30"
+      HINDSIGHT_API_RERANKER_MAX_CANDIDATES: "300"
+      HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW: "0"
+      HINDSIGHT_API_RERANKER_MAX_CANDIDATES_MID: "0"
+      HINDSIGHT_API_RERANKER_MAX_CANDIDATES_HIGH: "0"
+  reranker:
+    # Official cuda-1.9 image, reporting TEI 1.9.4; tested with RTX 4090.
+    image: ghcr.io/huggingface/text-embeddings-inference@sha256:c831a5cedb89d62f7b0fdb59e2d73e8c30e10c1d5006897640e2ce58a71cedba
+    restart: unless-stopped
+    gpus: all
+    mem_limit: 6g
+    cpus: 4
+    ports:
+      - "127.0.0.1:18889:80"
+    networks:
+      default:
+        aliases:
+          - hindsight-reranker
+    environment:
+      HF_HOME: /tmp/tei-hf
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      # Public model files only; the household database is not mounted here.
+      - model-cache:/model-cache:ro
+      - tei-cuda-cache:/root/.nv/ComputeCache
+    command:
+      - --model-id
+      - /model-cache/huggingface/hub/models--hindsight-ai--hs-rerank-1/snapshots/927f5be31280298a51cf29af8a29cb111ed812c5
+      - --hostname
+      - 0.0.0.0
+      - --port
+      - "80"
+      - --dtype
+      - float16
+      - --auto-truncate
+      - --max-client-batch-size
+      - "128"
+      # TEI counts text inputs here, not just HTTP requests.
+      - --max-concurrent-requests
+      - "1024"
+      - --max-batch-tokens
+      - "16384"
+      - --tokenization-workers
+      - "4"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 240s
+      retries: 12
+volumes:
+  tei-cuda-cache:

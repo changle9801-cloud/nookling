@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小窝 · 桌面</title>
+  <style>
+    :root { --who: #c98b5b; --ink: #3b3127; --paper: rgba(255, 251, 244, 0.94); --edge: rgba(80, 60, 40, 0.18); }
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
+      font: 13px/1.45 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; color: var(--ink); }
+    #stage { position: absolute; inset: 0; }
+    #stage canvas { display: block; }
+    .house-labels { display: none; }
+    .bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: 200px; box-sizing: border-box; padding: 6px 10px; border-radius: 12px;
+      background: var(--paper); border: 1px solid var(--edge); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      transform: translate(-50%, -100%); pointer-events: auto; word-break: break-word; }
+    .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
+      background: var(--paper); border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); transform: rotate(45deg); }
+    .bubble[hidden], .heart[hidden] { display: none; }
+    .bubble.said { border-color: var(--who); }
+    .tag { position: absolute; left: 8px; right: 8px; bottom: 6px; text-align: center; pointer-events: none; }
+    .tag b { display: inline-block; padding: 1px 8px; border-radius: 9px; background: var(--who); color: #fff; font-weight: 600; }
+    .tag span { display: block; margin-top: 2px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 6px rgba(0, 0, 0, 0.35);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .away { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); text-align: center; padding: 10px 14px;
+      border-radius: 14px; background: var(--paper); border: 1px solid var(--edge); pointer-events: auto; }
+    .away[hidden] { display: none; }
+    .heart { position: absolute; color: #e2557a; font-size: 20px; pointer-events: none; animation: rise 1.2s ease-out forwards; }
+    @keyframes rise { from { opacity: 1; transform: translate(-50%, 0) scale(0.8); } to { opacity: 0; transform: translate(-50%, -40px) scale(1.2); } }
+    .menu { position: absolute; z-index: 5; min-width: 120px; padding: 4px; border-radius: 10px; background: var(--paper);
+      border: 1px solid var(--edge); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
+    .menu button { display: block; width: 100%; padding: 5px 10px; border: 0; border-radius: 6px; background: none;
+      text-align: left; font: inherit; color: inherit; cursor: pointer; }
+    .menu button:hover, .menu button.on { background: rgba(0, 0, 0, 0.07); }
+    .menu[hidden] { display: none; }
+    .acts { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+    .acts[hidden] { display: none; }
+    .acts button { position: absolute; width: 34px; height: 34px; padding: 0; transform: translate(-50%, -50%);
+      display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--edge); background: var(--paper);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16); font-size: 17px; line-height: 1; cursor: pointer; pointer-events: auto;
+      animation: show-act 0.18s ease-out; }
+    .acts button:hover { border-color: var(--who); transform: translate(-50%, -50%) scale(1.12); }
+    .acts button img, .heart img { width: 22px; height: 22px; object-fit: contain; display: block; }
+    .heart img { width: 26px; height: 26px; }
+    @keyframes show-act { from { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } to { opacity: 1; transform: translate(-50%, -50%); } }
+  </style>
+  <script type="importmap">{"imports": {"three": "/static/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div class="bubble" id="bubble" hidden></div>
+  <div class="away" id="away" hidden></div>
+  <div class="tag" id="tag"><b id="name"></b><span id="doing"></span></div>
+  <div class="menu" id="menu" hidden></div>
+  <div class="acts" id="acts" hidden></div>
+  <script type="module" src="/static/pet.js"></script>
+</body>
+</html>

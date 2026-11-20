@@ -1,0 +1,67 @@
+[project]
+name = "nookling"
+version = "0.1.0.dev0"
+description = "Nookling · 小窝: an open-source, self-hosted home for a family of AI companions."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "anthropic>=2.3.0",
+    "fastapi>=0.162.0",
+    "httpx2>=2.16.0",
+    "mcp>=2.3",
+    "pillow>=13.0.0",
+    "tzdata>=2026.6",
+    "uvicorn>=0.54.0",
+    "websockets>=17.4",
+]
+
+[project.scripts]
+nookling = "nookling.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nookling"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Prompt text: a line is a line the model reads, so it is not wrapped to fit.
+"src/nookling/chat_prompts.py" = ["E501"]
+"src/nookling/life.py" = ["E501"]
+"src/nookling/redecorate.py" = ["E501"]
+"src/nookling/tidy.py" = ["E501"]
+"src/nookling/interactions.py" = ["E501"]
+"src/nookling/plugins/telegram/bridge.py" = ["E501"]
+"src/nookling/plugins/stickers/library.py" = ["E501"]
+"src/nookling/plugins/spire/*.py" = ["E501"]  # prompt text, and the bridge's command pattern
+"src/nookling/plugins/drawing/__init__.py" = ["E501"]
+"src/nookling/plugins/helpers/*.py" = ["E501"]  # prompt text, tool descriptions
+"src/nookling/mcp_servers/*.py" = ["B023", "E501"]  # standalone MCP servers from the old project
+"tests/test_oldhome.py" = ["E501"]  # a made-up old home, one record per line
+"tests/test_stickers.py" = ["E501"]
+"tests/test_tools.py" = ["E501"]
+"tests/test_spire.py" = ["E501"]  # a fake game, one state per line
+"tests/test_drawing.py" = ["E501"]
+"tests/test_agents.py" = ["E501"]
+"tests/test_helpers.py" = ["E501"]  # a scripted model  # the programs' JSON events, one per line  # a made-up old home, one record per line
+"tests/test_interactions.py" = ["E501"]
+"tests/test_models.py" = ["E501"]

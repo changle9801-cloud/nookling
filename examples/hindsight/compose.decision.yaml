@@ -1,0 +1,62 @@
+# Optional local evidence judge. Run prepare-decision.ps1 first.
+# This overlay does not enable judging or change Hindsight's selected model.
+services:
+  decision:
+    profiles: [decision]
+    image: nookling-hindsight-decision:hs-b9a7820-vllm029-compat1
+    pull_policy: never
+    restart: unless-stopped
+    gpus: all
+    shm_size: 1g
+    mem_limit: 10g
+    cpus: 4
+    ports:
+      - "127.0.0.1:18890:8000"
+    networks:
+      default:
+        aliases:
+          - hindsight-decision
+    environment:
+      HF_HOME: /tmp/decision-hf
+      HF_HUB_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      # The v2 runner requires UVA, which is unavailable in Docker Desktop / WSL.
+      VLLM_USE_V2_MODEL_RUNNER: "0"
+      TRITON_CACHE_DIR: /runtime/triton
+      VLLM_CACHE_ROOT: /runtime/vllm
+      CUDA_CACHE_PATH: /runtime/cuda
+    volumes:
+      - decision-model-cache:/models:ro
+      - decision-runtime-cache:/runtime
+    command:
+      - /models/hub/models--hindsight-ai--hs-decide-1-flash/snapshots/b9a782058dbc81ad59d9397bf2a9fed946778cb3
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --served-model-name
+      - hs-decide-1-flash
+      - --gpu-memory-utilization
+      - "0.20"
+      - --max-model-len
+      - "8192"
+      - --max-num-seqs
+      - "8"
+      - --max-num-batched-tokens
+      - "8192"
+      - --enforce-eager
+      - --no-enable-log-requests
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 7s
+      start_period: 180s
+      retries: 18
+volumes:
+  decision-model-cache:
+    name: nookling-hindsight_decision-model-cache
+    external: true
+  decision-runtime-cache:
+    name: nookling-hindsight_decision-runtime-cache
+    external: true

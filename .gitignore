@@ -1,0 +1,31 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+# a data directory kept next to the code while trying things out
+/data/
+# keys, and a home's database and logs, wherever they end up
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+# bought or downloaded art as it came (sources, every format); what the house uses is copied into the package
+/assets/
+*.rar
+*.zip
+# ...but the starter pack's layout is meant to be passed on
+!/examples/starter/layout.zip
+*.7z
+# a home's logins and cookies, should a data directory end up beside the code
+cookies*.txt
+/accounts/
+# local tool settings and scratch
+.claude/
+.tmp/
+# the desktop shell's own packages (desktop/: npm install)
+node_modules/

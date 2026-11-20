@@ -1,0 +1,20 @@
+# docker compose up -d   then open http://127.0.0.1:8790
+#
+# The first time, the setup wizard asks for a code printed in the log:  docker compose logs nookling
+services:
+  nookling:
+    build: .
+    image: nookling:dev
+    restart: unless-stopped
+    ports:
+      # Only this computer can open it. To open it from your phone on the same network,
+      # change this to "8790:8790" (and read "在别的设备上用" in the README first).
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - nookling-data:/data
+    extra_hosts:
+      # Lets a connection reach Ollama or LM Studio on this computer as http://host.docker.internal:11434/v1
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  nookling-data:
