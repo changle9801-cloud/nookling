@@ -848,6 +848,53 @@ def test_a_held_word_is_dropped_once_she_has_talked_since(db):
     assert "猫趴下睡着了" not in said and "天气不好" in said  # hers was said already; 乙's was not, and went out
 
 
+def test_her_latest_held_word_stands_in_for_the_one_before(db):
+    """lively.md, 130: the same find, looked up again while the first was waiting, went out twice."""
+    made = family(db, "甲", "乙")
+    a, b = made["甲"]["id"], made["乙"]["id"]
+
+    async def go():
+        chat = Conversation(
+            db, ask=Script(), config=RoundConfig(follow_up_chance=0.0001, gap=120.0), rng=random.Random(1)
+        )
+        chat._append(b, "乙", "这面好咸", [])
+        assert chat.offer(a, "翻到一个 Brick by Brick") is True
+        assert chat.offer(a, "翻到 Brick by Brick 了，一万八千块砖") is True
+        assert chat.offer(b, "火箭又推迟了") is not False
+        return chat.held
+
+    held = asyncio.run(go())
+    assert [(who, text) for who, text, _ in held if who == a] == [(a, "翻到 Brick by Brick 了，一万八千块砖")]
+
+
+def test_a_held_word_is_dropped_once_she_has_said_its_opening_or_named_its_game(db):
+    """lively.md, 130: 「Dirt Town」 talked over at 10:02 went out again at 10:12; 「会，前后摆太大就像在甩手」 said in
+    the round she was in went out again a minute later with an @ in front of it."""
+    a = family(db, "甲", "乙")["甲"]["id"]
+
+    async def go():
+        chat = Conversation(db, ask=Script(), config=QUIET, rng=random.Random(1))
+        chat._append(a, "甲", "还翻出来个 Dirt Town，名字挺土的", [])
+        chat._append(a, "甲", "会，前后摆太大就像在甩手。我会先把手肘往外挪一点", [])
+        now = chat.messages[-1].ts + 30
+        town = "翻 town 翻出来个 Dirt Town，不是放方块那种，是推土：用物理推土机推土、砍树、搬石头、拉碎石，修路出来"
+        arm = "@乙 会，前后摆太大就像在甩手。试着在手肘和腰之间留一两个像素的空隙，再播一遍看走得自然不自然"
+        other = "Townscaper 又打折了，这回 65% off，到下个月五号"
+        return [chat._said_since(a, text, now) for text in (town, arm, other)]
+
+    assert asyncio.run(go()) == [True, True, False]
+
+
+def test_a_long_line_is_not_broken_where_the_sentence_goes_on():
+    """lively.md, 130: 「…the Small Town!，整理类的」 came out as a message beginning with 「，」."""
+    long = (
+        "翻到一个 Brick by Brick: Tidy Up the Small Town!，整理类的，散着的砖堆一共 18490 块，"
+        "一块块分类摆好，小镇就自己长出来了。能一个人弄"
+    )
+    assert chat_prompts.split_lines(long)[0].startswith("翻到一个 Brick by Brick: Tidy Up the Small Town!，整理类的")
+    assert chat_prompts.split_lines(long)[1] == "能一个人弄"
+
+
 def test_the_topics_carry_no_example_of_how_to_open(db):
     made = family(db, "甲", "乙")
     a, b = made["甲"]["id"], made["乙"]["id"]

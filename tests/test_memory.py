@@ -17,6 +17,7 @@ from nookling.house import House
 from nookling.life import Life
 
 QUIET = RoundConfig(follow_up_chance=0.001)
+T0 = 1_800_000_000.0
 
 
 @pytest.fixture
@@ -334,3 +335,19 @@ def test_the_page_shows_corrects_adds_and_exports(db):
     assert "attachment" in exported.headers["content-disposition"] and len(exported.json()["memories"]) == 2
     c.delete(f"/api/memories/{secret['id']}")
     assert len(c.get("/api/memories?status=").json()["memories"]) == 1
+
+
+def test_what_she_answers_counts_more_and_one_kind_of_thing_comes_up_only_so_often(db):
+    """(lively.md, 126) Feeding the cat, every day, took ten of the sixteen memories that came to Claude's mind, and the
+    owner's line counted no more than the talk about rockets before it."""
+    for i in range(6):
+        cat = f"去书房看了橘团，从厨房拿了点吃的喂它，它埋头吃完翻肚皮{i}"
+        memory.add(db, "m-1", "experience", cat, now=T0 - 3600 * i)
+    rocket = memory.add(db, "m-1", "experience", "Grok 说火箭供油不足", now=T0 - 86400)
+    ipo = memory.add(db, "m-1", "experience", "听 DeepSeek 说 Anthropic 上市了，要发大财", now=T0 - 2 * 86400)
+    about = "火箭供油不足，还在查管路\n橘团埋头吃完翻肚皮\n你们家上市了，要发大财"
+    got = memory.recall(db, "m-1", about, now=T0, touch=False, focus="你们家上市了，要发大财")
+    assert got[0]["id"] == ipo["id"]  # what she is answering first
+    assert sum("橘团" in m["text"] for m in got) == memory.ALIKE_MOST and rocket["id"] in [m["id"] for m in got]
+    plain = memory.recall(db, "m-1", about, now=T0, touch=False)
+    assert plain[0]["id"] != ipo["id"]  # without it, the newest cat comes first

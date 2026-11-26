@@ -12,6 +12,7 @@ from .db import Database
 OWNER = "owner"
 HOME = "home"
 OWN = "own"  # the via of a line a member said of her own accord: something she brought up, not an answer
+DESK = "desk"  # said on the desktop (lively.md, 127): hers, to the owner, from the corner of their screen; or theirs
 GO_GAP = 120  # seconds between two lines of one go
 
 

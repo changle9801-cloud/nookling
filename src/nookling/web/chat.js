@@ -3,6 +3,7 @@
 
 import { t } from "/static/i18n.js";
 import { api, h } from "/static/ui.js";
+import { painted, replayDialog } from "/static/paintview.js";
 
 function clock(at) {
   return new Date(at * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
@@ -92,7 +93,9 @@ export function chat({ family, heard = () => {}, thinks = () => {} }) {
         keep.replaceWith(h("span", { class: "muted small" }, t("chat.in_the_stickers_a", { a: s.label })));
       } catch (err) { keep.textContent = err.message; }
     } }, t("chat.keep_as_a_sticker"));
-    return h("div", { class: "msg-drawing" }, shown, keep);
+    // One she painted with the 画笔 (lively.md, 129): watch it painted again, stroke by stroke.
+    const watch = painted(m.image) ? h("button", { type: "button", class: "link small", onclick: () => replayDialog(m.image) }, t("paint.watch")) : null;
+    return h("div", { class: "msg-drawing" }, shown, watch, keep);
   }
 
   function bubble(m) {
@@ -102,7 +105,8 @@ export function chat({ family, heard = () => {}, thinks = () => {} }) {
       mine ? null : h("span", { class: "who", style: `color:${colorOf(m.speaker)}` }, m.name),
       picture(m),
       sticker ? null : h("span", { class: "text" }, m.text),
-      h("span", { class: "when" }, m.via === "telegram" ? t("chat.said_in_telegram_a", { a: clock(m.at) }) : clock(m.at)));
+      h("span", { class: "when" }, m.via === "telegram" ? t("chat.said_in_telegram_a", { a: clock(m.at) })
+        : m.via === "desk" ? t("chat.said_on_desk_a", { a: clock(m.at) }) : clock(m.at))); // lively.md, 127
     if (!mine) el.append(...tools(m, el));
     return el;
   }

@@ -171,3 +171,33 @@ def test_it_gets_her_no_turn_while_it_is_set_aside_and_does_again_after(tmp_path
     assert [why for _, why in s.due()] == [f"{PULLED}松绳后关节靠什么回弹"]
     assert not cares.open_(db, a["id"], clock())[0]["aside"]
     db.close()
+
+
+def test_tired_what_she_carries_waits_for_her_own_turn(tmp_path, monkeypatch):
+    """lively.md, 128: called up by what was on her mind, she lay down; the next time it was something else."""
+    clock = Clock()
+    monkeypatch.setattr(budget, "clock", clock)
+    monkeypatch.setattr(ledger, "clock", clock)
+    db = Database.open(tmp_path)
+    owner.set_up(db, "小林", "a long password")
+    homeclock.set_zone(db, "Asia/Shanghai")
+    conn = connections.add(db, {"name": "x", "kind": "openai", "base_url": "https://llm.test/v1", "model": "m"})
+    a = members.add(db, {"name": "大阪", "connection_id": conn["id"]})
+    house = House(db, now=clock, rng=random.Random(1))
+    house.ensure(members.all_(db))
+
+    async def ask(member, system, prompt):
+        return "{}"
+
+    life = Life(db, house, Conversation(db, ask=ask), ask=ask, tell=lambda event: None, now=clock)
+    s = Scheduler(db, life, present=lambda: True, rng=random.Random(4), now=clock)
+    s.due()
+    cares.add(db, a["id"], "座钟是谁挪到这儿来的", "look", clock())
+    s.next_at = {a["id"]: clock.t + 100 * HOUR}
+    clock.t += 6 * HOUR
+    left = [budget.TIRED_AT - 1]
+    monkeypatch.setattr(budget, "energy", lambda db, m, now=None: {"left": left[0]})
+    assert s.due() == []
+    left[0] = budget.TIRED_AT
+    assert [why for _, why in s.due()] == [f"{PULLED}座钟是谁挪到这儿来的"]
+    db.close()

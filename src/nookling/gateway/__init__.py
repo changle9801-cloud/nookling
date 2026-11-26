@@ -80,6 +80,8 @@ async def ask(
     tell=None,
     tools_likely: bool = True,
     servers: list[dict] | None = None,
+    most_steps: int | None = None,
+    last_word: str = "",
 ) -> Answer:
     """Ask the connection's model; `messages` are user/assistant turns in the Anthropic and OpenAI shape.
 
@@ -87,7 +89,9 @@ async def ask(
     answers, each step in the ledger; on a CLI, the tools are in that run's own configuration. ``house`` and
     ``tell``: so she can walk to the furniture a tool belongs to. ``tools_likely``: whether she usually does use
     one here; when she seldom does, the first step does not pay to cache its end for a second (see with_tools_of).
-    ``servers``: on a CLI, these and no others (the home's own tools for one go at something: hometools.py)."""
+    ``servers``: on a CLI, these and no others (the home's own tools for one go at something: hometools.py).
+    ``most_steps``: fewer tool steps than she is otherwise given; ``last_word``: said to her as the tools are taken
+    away, so the last step is her answer (lively.md, 124)."""
     if servers is not None and conn["kind"] not in ("openai", "anthropic"):
         return await _ask_once(db, conn, system, messages, purpose, by_owner, member, max_tokens, servers=servers)
     if not with_tools or member is None:
@@ -107,9 +111,11 @@ async def ask(
         return await tools.call(db, who, name, arguments, house=house, tell=tell)
 
     steps = tools.steps_for(db, member, house)
+    if most_steps is not None:
+        steps = max(0, min(steps, most_steps))
     return await with_tools_of(db, conn, system, messages, specs, call, purpose=purpose, by_owner=by_owner,
                                member=member, steps=steps, max_tokens=max_tokens,
-                               tools_likely=tools_likely)  # fmt: skip
+                               tools_likely=tools_likely, last_word=last_word)  # fmt: skip
 
 
 async def with_tools_of(
@@ -127,6 +133,7 @@ async def with_tools_of(
     max_tokens: int = 16000,
     keep_going=None,
     tools_likely: bool = True,
+    last_word: str = "",
 ) -> Answer:
     """Ask, and while the answer is tool calls, make them (``call(name, arguments) -> str``) and ask again, at
     most ``steps`` times; the last time without tools, so it ends in words. An API connection only.
@@ -142,6 +149,8 @@ async def with_tools_of(
     keep_listed = conn["kind"] == "anthropic"  # taking the list away would change what is cached ahead of everything
     for step in range(steps + 1):
         more = step < steps and (keep_going is None or keep_going())
+        if not more and step and last_word:  # the tools are taken away: what is wanted now is her answer
+            _say_last(turns, last_word)
         answer = await _ask_once(
             db,
             conn,
@@ -160,6 +169,16 @@ async def with_tools_of(
         results = [await call(c["name"], c["input"]) for c in answer.tool_calls]
         turns += [answer.said, *_adapter(conn["kind"]).tool_results(answer.tool_calls, results)]
     return answer
+
+
+def _say_last(turns: list[dict], words: str) -> None:
+    """A word to her after the tools' results: in the same user turn where that is one (Anthropic's tool results),
+    else a turn of its own (after OpenAI's tool messages)."""
+    last = turns[-1] if turns else None
+    if last and last.get("role") == "user" and isinstance(last.get("content"), list):
+        turns[-1] = {**last, "content": [*last["content"], {"type": "text", "text": words}]}
+    else:
+        turns.append({"role": "user", "content": words})
 
 
 async def _ask_once(

@@ -84,6 +84,14 @@ TOPICS_WITHIN = 3600  # seconds back that topics are shown her, to carry on rath
 TURNS_TO = re.compile(r"^\s*(?:@\S+\s*)*(?:诶\s*)?(?:对了|话说|说起来|顺便问|顺便说)")
 TOPICS_SHOWN = 3
 SAID_ALREADY = 0.5  # of a held line's pairs of characters in what she said since: she has said it (lively.md, 85)
+# ...or its opening sentence near enough word for word, or a name in it (a game's, a book's) she has said since: a
+# held line that went on about the same find in other words came out a second time (lively.md, 130).
+SAID_OPENING = 0.7
+SAID_BEFORE = 600  # seconds before she meant to say it that count too: said in the round she was just in
+_OPENING = re.compile(r"[。！？?\n]")
+_NAMES = re.compile(r"《[^》]{2,}》|[A-Za-z][A-Za-z0-9'’&:.\-]*(?:\s+[A-Za-z0-9][A-Za-z0-9'’&:.\-]*)*")
+NAME_LETTERS = 6  # a run of Latin letters this long at least is a name (Steam, town and iPad are not)
+NAME_KEY = 12  # characters of a name looked for: 「Brick by Brick」 said is the same game as its whole title
 TOPIC_WORDS = 120  # characters of a line, in the list of topics: whole, since a half one came back half (lively.md, 85)
 
 # (member, system prompt, turn prompt) -> her raw answer. Raises gateway.ModelError or members.BadMember.
@@ -263,6 +271,17 @@ class Conversation:
             self._task = asyncio.get_running_loop().create_task(self._run_round())
         return message
 
+    def to_owner(self, member_id: str, text: str) -> Message | None:
+        """She came to find the owner on the desktop (desk.py, lively.md, 127): what she says to them is said here,
+        in the family chat, and sets nobody else talking; it is the owner's to answer. None if nothing is said."""
+        member = next((m for m in self._family() if m["id"] == member_id), None)
+        if member is None:
+            return None
+        text = " ".join(chat_prompts.echo_off(text, member["name"]).split())
+        if not text:
+            return None
+        return self._append(member_id, member["name"], text, [], via=transcript.DESK)
+
     def offer(self, member_id: str, text: str) -> Message | bool:
         """She has something of her own to say: a find, a word after a note. Said now if nobody else is in the
         middle of talking (the Message); else it waits for a gap (True) and is dropped if none comes. False:
@@ -273,6 +292,9 @@ class Conversation:
         now = time.time()
         if (self.config.gap <= 0 or self._gap(member_id, now)) and self._room(member_id, text, now):
             return self.post(member_id, text) or False
+        # Her latest in place of what she held before (lively.md, 130): the same find, looked up again while the
+        # first was waiting, went out twice ten minutes apart.
+        self.held = [h for h in self.held if h[0] != member_id]
         self.held.append((member_id, text, now))
         return True
 
@@ -358,14 +380,22 @@ class Conversation:
     def _said_since(self, member_id: str, text: str, since: float) -> bool:
         """She has said this in the chat since she meant to (lively.md, 85): sent after, it came out a second time
         (「趴下了，蜷成一团睡着了」 at 07:22 in the round, again at 07:24 when the round was done). Said: at least
-        half of its pairs of characters are in what she has said since; something else she said leaves it be."""
+        half of its pairs of characters are in what she has said since (or just before, in the round she was in);
+        or its opening sentence is, near enough; or a name in it is (lively.md, 130: 「Dirt Town」 talked over at
+        10:02, her held line about it went out at 10:12). Something else she said leaves it be."""
         pairs = _pairs(text)
-        if not pairs:
+        mine = [m.text for m in self.messages if m.speaker_id == member_id and m.ts >= since - SAID_BEFORE]
+        if not pairs or not mine:
             return False
-        since_said = set().union(
-            *(_pairs(m.text) for m in self.messages if m.speaker_id == member_id and m.ts >= since)
+        since_said = set().union(*(_pairs(t) for t in mine))
+        family = {n.casefold() for m in self._family() for n in (m["name"], *m.get("aliases", ())) if n}
+        opening = _pairs(" ".join(w for w in _OPENING.split(text.strip(), 1)[0].split() if w.lstrip("@").casefold()
+                                  not in family))  # fmt: skip
+        said = (
+            len(pairs & since_said) >= SAID_ALREADY * len(pairs)
+            or (len(opening) >= 6 and len(opening & since_said) >= SAID_OPENING * len(opening))
+            or bool(_names(text, family) & _names(" ".join(mine), family, whole=True))
         )
-        said = len(pairs & since_said) >= SAID_ALREADY * len(pairs)
         if said:
             log.info("held line dropped, she has said it since: %s", _preview(text, 30))
         return said
@@ -691,6 +721,8 @@ class Conversation:
             prompt = here + "\n\n" + prompt
         names = [m["name"] for m in family]
         talk = "\n".join(m.text for m in chat_prompts.current_exchange(recent, now)[-8:])
+        # What she is answering: what came since she last looked, else the line she was asked about (lively.md, 126).
+        focus = "\n".join(m.text for m in new[-4:]) or about.text
         likes = memory.interest_block(self.db, owner.name(self.db) or "主人")  # 多聊 / 少聊 (n3-memory.md, 5)
         extra = plugins.chat_prompt(self.db, speaker)  # stickers, kaomoji, memes (n4-takeover.md, 6)
         manner = "\n".join(sayings.words(self.db, self.rng))  # how people out there talk (sayings.py)
@@ -708,7 +740,9 @@ class Conversation:
         async def think() -> str:
             # What she remembers about what is being said (n3-memory.md, 4): a recall engine may take its time.
             remembered = memory.block(
-                self.db, await memory.remember(self.db, sid, talk, names=names), owner.name(self.db) or "主人"
+                self.db,
+                await memory.remember(self.db, sid, talk, names=names, focus=focus),
+                owner.name(self.db) or "主人",
             )
             whole = "\n\n".join(x for x in (extra, likes, manner, remembered, out_there, prompt) if x)
             return await self.ask(speaker, self._system(speaker, family), whole)
@@ -1123,6 +1157,25 @@ class Conversation:
 def _preview(text: str, limit: int = 80) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _names(text: str, family: set[str], whole: bool = False) -> set[str]:
+    """The names in a text (a 《book》, a game's English title), each by its first NAME_KEY characters; ``whole``:
+    every NAME_KEY-long stretch of each, to find a name said shorter or longer in."""
+    keys, got = [], set()
+    for run in _NAMES.findall(text):
+        part: list[str] = []
+        for word in [*run.casefold().split(), ""]:  # someone's name in the run ends a name there (「@DeepSeek Dirt」)
+            if word and word.strip(":.") not in family:
+                part.append(word)
+            elif part:
+                keys.append(" ".join(part))
+                part = []
+    for key in keys:
+        if not key.startswith("《") and sum(c.isalpha() for c in key) < NAME_LETTERS:
+            continue
+        got |= {key[i : i + NAME_KEY] for i in range(max(1, len(key) - NAME_KEY + 1))} if whole else {key[:NAME_KEY]}
+    return got
 
 
 def _pairs(text: str) -> set[str]:

@@ -26,6 +26,8 @@ from . import (
     cards,
     cares,
     chat_prompts,
+    desk,
+    desktop_pet,
     diary,
     engines,
     environment,
@@ -73,7 +75,7 @@ log = logging.getLogger(__name__)
 
 ACTIONS = (
     "note", "read", "use", "look", "chat", "share", "home", "propose", "fetch", "self", "report", "wish", "stay",
-    "rest", "album",
+    "rest", "album", "desk",
 )  # fmt: skip
 # What the things of the house let her do (plants, frames, shelves, the fire, the record player, the stove): asked
 # first, with looking round, and named where staying is described, so that doing one means choosing it.
@@ -117,6 +119,7 @@ FEED = (
     "report",
     "wish",
     "album",
+    "desk",
     "stopped",
 )  # the 动态; not resting
 LOOKS_PER_DAY = 10  # going round the house: likewise only against something gone wrong
@@ -128,6 +131,14 @@ WISHES_OPEN = 3  # wishes waiting for the owner, per member
 WALK = 1.1  # metres a second, as the page draws her walking (people.js)
 CARRY_WAIT = (3.0, 90.0)  # seconds she is given to walk somewhere with a thing, at least and at most
 _by_owner = contextvars.ContextVar("by_owner", default=False)  # the owner asked for this (said yes to a wish)
+# What a JSON answer is being asked for with (lively.md, 124): at most so many tool steps, the tools off, and the word
+# she is told as they are taken away.
+_asking = contextvars.ContextVar("asking", default=None)
+DECIDE_STEPS = 3  # tool steps while she decides what to do: DeepSeek browsed all 8, and then could not say what
+TOOLS_DONE = (
+    "（工具这一轮用够了，不能再用。现在只写你的回答：按上面要的 JSON 格式，只写那一个 JSON 对象，别的都不写。）"
+)
+AGAIN = "\n\n你刚才的回答不是要的那种 JSON：「{said}」\n只把你的回答按上面要的 JSON 格式重写一遍，只写那一个 JSON 对象，别的都不写。"
 Asker = Callable[[dict, str, str], Awaitable[str]]
 
 # What can't be going on when she only stays where she is: these take a tool, and a tool is its own action. Over her
@@ -147,7 +158,7 @@ DECIDE = """\
 {look_line}{house_lines}{home_line}{fetch_line}{wish_line}{note_line}{read_line}{use_line}{plugin_lines}- chat：找一位在家的家人私下聊一件具体的事，和你在一间屋就在这儿聊，不然到客厅。peer 写她的名字，topic 写聊什么，message 写你开口的第一句。她没看过你看的东西，也不知道你心里怎么叫它：topic 和第一句要让她看得懂，提到一篇东西、一个人、一个说法，先用平常话说清楚是什么（哪篇、谁说的、说了什么），别用只有你自己懂的简称。她要是正忙或者睡了，这回就先不说；这件事对你要紧、想之后再找她说，hold 写 true，随口一句就不用。
 - share：在家里的群聊说一句。message 写你要说的话（接着之前的话题、问大家一个问题、说说你在想的事），
   要具体，不要空泛的问候。{share_note}
-{self_line}{report_line}- stay：上面的都不想做，就待着：坐着、躺着、喝口水、发呆、看窗外、想事情。不一定在原地：想换间屋、换个座位、回自己屋待着，where 写那儿的编号，你会走过去。看书、看视频、玩游戏都要用上面列出的东西，没列的就是没有；以前说过在看什么，上面没有的话就算了。{stay_note}
+{desk_line}{self_line}{report_line}- stay：上面的都不想做，就待着：坐着、躺着、喝口水、发呆、看窗外、想事情。不一定在原地：想换间屋、换个座位、回自己屋待着，where 写那儿的编号，你会走过去。看书、看视频、玩游戏都要用上面列出的东西，没列的就是没有；以前说过在看什么，上面没有的话就算了。{stay_note}
 每一样都要说：
 - where：stay、read、share、look 时你在哪儿，从「能去的地方」里挑一个编号，留在原地就留空。你自己决定去哪，想一个人待着或者去有人的地方都行。
 - body：stay 时想让身子怎么动就写在这里；只写在 doing 里，身子是不会动的。to 写走到谁那儿（家人的名字，或者猫）；away 写 true 是从她那儿退开几步看着；pose 写 站 / 坐 / 蹲（和 to 一起写「坐」，就是坐到她旁边）；face 写转过来朝着谁。不用动就都留空。
@@ -393,6 +404,7 @@ class Life:
         return await hometools.run(self, member, system, prompt, tools, by_owner=_by_owner.get(), state=state)
 
     async def _ask_model(self, member: dict, system: str, prompt: str) -> str:
+        asking = _asking.get() or {}
         answer = await gateway.ask(
             self.db,
             members.runs_on(self.db, member),
@@ -402,9 +414,11 @@ class Life:
             by_owner=_by_owner.get(),
             member=member["id"],
             max_tokens=1500,
-            with_tools=True,
+            with_tools=not asking.get("tools_off"),
             house=self.house,
             tell=self.tell,
+            most_steps=asking.get("steps"),
+            last_word=TOOLS_DONE if asking.get("json") else "",
         )
         return answer.text
 
@@ -438,12 +452,37 @@ class Life:
 
         return await engines.use(self.db, "read", lambda: reading.read(url), url, check=page)
 
-    async def _json(self, member: dict, family: list[dict], prompt: str) -> dict:
+    async def _json(
+        self, member: dict, family: list[dict], prompt: str, steps: int | None = None, need: str = ""
+    ) -> dict:
+        """Her answer, as JSON. One that is not gets one more go, without tools, shown what it said (lively.md,
+        124): DeepSeek lost one turn in seven, and all she had looked up in it. Twice not: what it was is kept.
+        ``need``: a key the answer must have to be one (a tool call written out as text held {"source": "steam"})."""
+        system = self._system(member, family)
+        token = _asking.set({"json": True, "steps": steps})
+
+        def read(raw: str) -> dict:
+            value = parse(raw)
+            if need and need not in value:
+                raise Failed(f"回答里没有 {need}")
+            return value
+
         try:
-            raw = await self.ask(member, self._system(member, family), prompt)
+            raw = await self.ask(member, system, prompt)
+            try:
+                return read(raw)
+            except Failed:
+                said = " ".join(str(raw or "").split())
+                _asking.set({"json": True, "tools_off": True})
+                again = await self.ask(member, system, prompt + AGAIN.format(said=said[:300]))
+                try:
+                    return read(again)
+                except Failed:
+                    raise Failed(f"回答不是合法的 JSON，这次没做（她回的是：「{said[:200]}」）") from None
         except (gateway.ModelError, members.BadMember) as e:
             raise Failed(f"模型没回：{e}") from None
-        return parse(raw)
+        finally:
+            _asking.reset(token)
 
     async def _ask_image(self, member, system, prompt, picture):
         conn = members.runs_on(self.db, member)
@@ -568,7 +607,9 @@ class Life:
         whose = next((r.get("owner") for r in self.house.rooms if r["id"] == room), None)
         return not whose or whose == member_id or self.house.where.get(whose, {}).get("room") == room
 
-    async def _visual_json(self, member, family, prompt, room, *, fallback=True, who: dict | None = None):
+    async def _visual_json(
+        self, member, family, prompt, room, *, fallback=True, who: dict | None = None, steps=None, need=""
+    ):
         """A real room image accompanies this decision; unavailable eyes are stated, never imagined.
         ``who``: the one she went over to look at (herself, looking at herself): the picture is close, on her."""
         picture = None
@@ -608,7 +649,11 @@ class Life:
             if not fallback:
                 return {}, False
             return await self._json(
-                member, family, prompt + "\n[画面暂不可用] 这次只有准确的文字状态，没有看到图片；别声称看到了外观细节。"
+                member,
+                family,
+                prompt + "\n[画面暂不可用] 这次只有准确的文字状态，没有看到图片；别声称看到了外观细节。",
+                steps=steps,
+                need=need,
             ), False
         finally:
             if picture is not None:
@@ -762,11 +807,17 @@ class Life:
         )
         names = {m["id"]: m["name"] for m in members.all_(self.db)}
         lines += seen.come_across(self.db, member["id"], names, self.now())  # what the others did to the home
+        lines += seen.notes_across(self.db, member["id"], names, self.now())  # ...and wrote (lively.md, 123)
         here = self.house.where.get(member["id"], {}).get("room")
         lines += traces.come_into(self.db, member["id"], here, names, self.now())  # what the room she is in has seen
         lines += self._met(member, family, here)
         lines += seen.told(self.db, member["id"], cards.calls(member, owner.name(self.db) or "主人"), self.now())
         lines += pokes.told(self.db, member["id"], cards.calls(member, owner.name(self.db) or "主人"), self.now())
+        shown = desktop_pet.state(self.db).get("member") or ""
+        shown = "你" if shown == member["id"] else next((m["name"] for m in family if m["id"] == shown), "")
+        lines += desk.words(
+            self.db, member["id"], cards.calls(member, owner.name(self.db) or "主人"), shown, self.now()
+        )
         if triggers:
             lines.append("[这次的由头] " + "；".join(triggers))
         things.sync(self.db, self.house, self.now())  # a pot just put in the house has its (empty) plant
@@ -859,6 +910,15 @@ class Life:
             f"- report：家里有东西坏了或者不好使，报修给{cards.calls(member, owner.name(self.db) or '主人')}。"
             "thing 写是哪样东西，topic 写哪里不对，照你碰到的说。\n"
         )
+        # The owner at the computer: she may go and find them there (desk.py, lively.md, 127).
+        comes = desk.may_come(self.db, member["id"], self.now())
+        desk_line = (
+            f"- desk：{asked}这会儿在电脑前。有话想跟{asked}说，就去桌面上找{asked}：{asked}屏幕右下角会换成你，"
+            f"你说的话冒在你头上，也会发在群里，是跟{asked}说的。message 写你要说的话，要具体（想给{asked}看的、想问的、"
+            f"想告诉{asked}的），别只是打招呼。{asked}可能正忙，不一定马上回。今天还能找 {comes} 回。\n"
+            if comes
+            else ""
+        )
         news = self.wish_news(member["id"])
         if news:
             lines.insert(1, "[心愿的消息] " + "；".join(news))
@@ -918,6 +978,7 @@ class Life:
         lines.append(
             DECIDE.format(
                 share_note=share_note,
+                desk_line=desk_line,
                 look_line=look_line + album_line,
                 read_line=read_line,
                 use_line=use_line,
@@ -942,6 +1003,7 @@ class Life:
                         *(["use"] if usable else []),
                         "chat",
                         "share",
+                        *(["desk"] if desk_line else []),
                         "home",
                         *(["fetch"] if fetch_line else []),
                         *(["self"] if self_line else []),
@@ -2018,9 +2080,9 @@ class Life:
             signature = environment.fingerprint(self.db, self.house, here, now=self.now()) if attention else None
             prompt = await self._context(member, family, triggers)
             decision, viewed = (
-                await self._visual_json(member, family, prompt, here)
+                await self._visual_json(member, family, prompt, here, steps=DECIDE_STEPS, need="action")
                 if attention
-                else (await self._json(member, family, prompt), False)
+                else (await self._json(member, family, prompt, steps=DECIDE_STEPS, need="action"), False)
             )
             decision_received = True
             action = decision.get("action")
@@ -2137,6 +2199,8 @@ class Life:
                 )
             elif action == "wish":
                 summary, ref = self._wish(member, text_of(decision.get("wish") or decision.get("topic"), 200), reason)
+            elif action == "desk":
+                summary, ref = self._desk(member, text_of(decision.get("message"), desk.WORDS))
             elif action == "chat" and (again := self._talked_already(member, family, decision)):
                 summary, ref = again, ""  # she does not go: nothing failed, and she sees why in her record
             elif action == "chat":
@@ -2156,7 +2220,7 @@ class Life:
                 begun = together.start(self.db, mid, decision.get("together"), self.now())
                 if begun:
                     summary += f"，想拉大家一起：{begun['what'][:40]}"
-            if thread is not None and action in ("share", "chat"):
+            if thread is not None and action in ("share", "chat", "desk"):
                 memory.close(self.db, thread)
             actual_room = self.house.where.get(mid, {}).get("room")
             changed = action == "plant" or (action in ("home", "fetch") and decision.get("_environment_changed"))
@@ -2884,6 +2948,26 @@ class Life:
             return f"想找{peer['name']}{topic}，她说「{e.said[:40]}」，这回先没聊" + ("，这件事还记着" if kept else "")
         self._doing(mid, f"💬 想找{peer['name']}说点事，她{e.why}")
         return f"想找{peer['name']}{topic}，她{e.why}，先没说" + ("，这件事还记着" if kept else "")
+
+    def _desk(self, member: dict, message: str) -> tuple[str, str]:
+        """She goes to find the owner at the computer (desk.py, lively.md, 127): the corner of their screen turns to
+        her with what she says, and it is said to them in the chat."""
+        mid = member["id"]
+        asked = cards.calls(member, owner.name(self.db) or "主人")
+        if not message:
+            raise Failed(f"想去桌面上找{asked}，但没想好说什么")
+        if not desk.may_come(self.db, mid, self.now()):
+            raise Failed(f"想去桌面上找{asked}，但{asked}这会儿不在电脑前，或者刚有人找过")
+        known = {asked, owner.name(self.db) or "主人"}
+        if not any(n and n in message[:12] for n in known):
+            message = f"{asked}，{message}"
+        said = self.chat.to_owner(mid, message)
+        if said is None:
+            raise Failed(f"想去桌面上找{asked}，没说成")
+        desk.came(self.db, mid, said.text, said.id, self.now())
+        self.tell({"type": "pet", "calling": mid, "text": said.text, "message": said.id})
+        preview = said.text if len(said.text) <= 40 else said.text[:38] + "…"
+        return f"去桌面上找{asked}：{preview}", f"message:{said.id}"
 
     def _share(self, member: dict, message: str) -> tuple[str, str]:
         if not message:

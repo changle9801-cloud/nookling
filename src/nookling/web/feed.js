@@ -7,13 +7,14 @@ import { openNote } from "/static/notes.js";
 import { icon } from "/static/icons.js";
 import { memberFace } from "/static/thumbs.js";
 import { api, h } from "/static/ui.js";
+import { painted, replayDialog } from "/static/paintview.js";
 
 const AWAY = 3600; // seconds away before new ones are 「你不在的时候」
 const LAST_HERE = "nookling.lastHere";
 const LONG = 56; // characters: more than this and a line is cut short until it is opened
 // What was done, as a sign; the word for it in the hover. A plugin's own activities have the plugins' sign.
 const ACTION_ICON = { note: "edit", read: "book", use: "try", look: "family", home: "arrange", propose: "hello", fetch: "arrange", report: "tidy", wish: "wish", chat: "hello", share: "hello", game: "happenings", stopped: "coin" };
-const ACTION = { note: t("feed.note"), read: t("feed.reading"), use: t("feed.using_the_house"), look: t("feed.looking_around"), home: t("feed.her_room"), propose: t("feed.propose"), fetch: t("feed.fetch"), report: t("feed.report"), wish: t("feed.wish"), chat: t("feed.private_talk"), share: t("feed.in_the_chat"), rest: t("feed.rest"), stay: t("feed.stay"), stopped: t("feed.budget"), "": t("feed.deciding") };
+const ACTION = { note: t("feed.note"), read: t("feed.reading"), use: t("feed.using_the_house"), look: t("feed.looking_around"), home: t("feed.her_room"), propose: t("feed.propose"), fetch: t("feed.fetch"), report: t("feed.report"), wish: t("feed.wish"), chat: t("feed.private_talk"), share: t("feed.in_the_chat"), desk: t("feed.desk"), rest: t("feed.rest"), stay: t("feed.stay"), stopped: t("feed.budget"), "": t("feed.deciding") };
 
 function when(at) {
   const d = new Date(at * 1000);
@@ -108,6 +109,7 @@ export function feedPanel({ dot, family }) {
         h("div", { class: `feed-words${item.action === "stopped" ? " muted" : ""}` }, words),
         item.image ? h("a", { href: `/api/images/${item.image}`, target: "_blank", onclick: stay },
           h("img", { class: "feed-image", src: `/api/images/${item.image}`, alt: item.summary, loading: "lazy" })) : null,
+        painted(item.image) ? h("button", { type: "button", class: "link small", onclick: (e) => { stay(e); replayDialog(item.image); } }, t("paint.watch")) : null,
         box,
         member ? saw(item, stay) : null),
       opens ? h("span", { class: "feed-more", "aria-hidden": "true" }, icon("more", 16)) : null);
@@ -155,7 +157,7 @@ export function feedPanel({ dot, family }) {
     },
     // One finished activity, pushed as it happened.
     add(activity) {
-      const shown = ["note", "read", "use", "look", "chat", "share", "home", "propose", "fetch", "report", "wish", "stopped"].includes(activity.action) || activity.label; // a plugin's too
+      const shown = ["note", "read", "use", "look", "chat", "share", "desk", "home", "propose", "fetch", "report", "wish", "stopped"].includes(activity.action) || activity.label; // a plugin's too
       if (!shown || !["done", "stopped"].includes(activity.status)) return;
       items = [activity, ...items.filter((i) => i.id !== activity.id)].slice(0, 60);
       render();

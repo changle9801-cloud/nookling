@@ -295,6 +295,20 @@ def like_words(db: Database, member: dict, now: float | None = None) -> list[str
     return sorted(set().union(*(_keys(w) for w in said))) if said else []
 
 
+def own_words(db: Database, member: dict, now: float | None = None) -> list[str]:
+    """Her words whole, not cut down to their ends: what a headline has to say for it to be worth bringing her turn
+    forward (lively.md, 130). Cut down, 林间小世界, 游戏开发 and 模型对比 found 世界, 开发 and 模型 in a piece on
+    Jeep's new cars, and she was got up for it."""
+    got = likes(db, member, now)
+    # Her own kinds of thing, and of her card's words those of three characters or more: two cut from a sentence
+    # of it (原来, 都行) are in any headline. Nobody's name: 「最黏 Claude」 is not a liking for news of Claude.
+    said = [x["tag"] for x in got["now"]] + [w for x in got["start"] for w in x["words"] if len(w) >= 3]
+    family = db.all("SELECT name, aliases FROM members")
+    names = {n.casefold() for m in family for n in (m["name"], *json.loads(m["aliases"] or "[]"))}
+    words = {w.casefold() for w in said} - names
+    return sorted(w for w in words if len(w) >= 2 and w not in PLAIN and not (w.isascii() and len(w) < 3))
+
+
 def tags_used(db: Database, member_id: str) -> list[str]:
     """What she has called things, those she says most first."""
     used = Counter({g["tag"]: len(g["rows"]) for g in _tagged(db, member_id)})

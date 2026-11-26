@@ -3,6 +3,7 @@ tired she is; spent, she rests in her room until she has slept, and the home sta
 
 import random
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -149,7 +150,27 @@ def test_on_a_priced_connection_her_share_of_the_money_is_her_energy_too(home):
 
 
 def test_the_page_draws_her_energy_by_her_name(home):
-    from pathlib import Path
-
     page = (Path(budget.__file__).parent / "web" / "house3d.js").read_text(encoding="utf-8")
     assert "person.energy" in page and 'className = "energy"' in page
+
+
+def test_the_settings_page_shows_each_ones_energy_and_what_a_day_of_it_costs(home):
+    """(lively.md, 125) Each one's number, what she has used of it, and on a paid connection what one call has cost her
+    lately, in its own currency; a subscription costs nothing more."""
+    db, house, clock, sub, a, b = home
+    priced = connections.add(db, {"name": "paid", "kind": "openai", "base_url": "https://llm.test/v1", "model": "m",
+                                  "price_in": 1, "price_out": 1, "currency": "CNY"})  # fmt: skip
+    members.change(db, b["id"], {**b, "aliases": [], "connection_id": priced["id"]})
+    calls(db, sub, a, 10)
+    for _ in range(4):
+        ledger.record(db, priced, "m", ledger.Usage(output_tokens=1000), purpose="life", by_owner=False,
+                      member=b["id"], ms=1)  # fmt: skip
+    # The owner's own talk with her is not what her energy costs.
+    ledger.record(db, priced, "m", ledger.Usage(output_tokens=9_000_000), purpose="chat", by_owner=True,
+                  member=b["id"], ms=1)  # fmt: skip
+    budget.change(db, {"energy_of": {b["id"]: 40}}, {a["id"], b["id"]})
+    each = budget.status(db, present=True)["each"]
+    assert each[a["id"]] == {"of": 150, "own": False, "used": 10, "priced": False, "per_call": None, "currency": "USD"}
+    assert each[b["id"]] == {"of": 40, "own": True, "used": 4, "priced": True, "per_call": 0.001, "currency": "CNY"}
+    page = (Path(budget.__file__).parent / "web" / "budget.js").read_text(encoding="utf-8")
+    assert "energy_of:" in page and "budget.energy_money" in page

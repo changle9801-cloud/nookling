@@ -229,7 +229,9 @@ _CJK_PUNCT = re.compile(r"([一-鿿])([,?!;:])(?!//)|()([,;])(?=[一-鿿])")
 
 LINE_LONG = 60  # characters: a longer line is broken at the end of a sentence
 LINES_AT_MOST = 6  # messages from one reply; what is left stays with the last
-_SENTENCE = re.compile(r"(?<=[。！？!?…])\s*")
+# Not where the sentence goes on: 「…the Small Town!，整理类的」 came out as a message beginning with 「，」 (lively.md,
+# 130).
+_SENTENCE = re.compile(r"(?<=[。！？!?…])(?![，,、；;：:）)」』】”’\"'了吗呢吧啊呀哦嘛的])\s*")
 _END_STOP = re.compile(r"(?<!。)。\s*$")
 # 「睡着了 / 大概是吃饱了」: a line break typed into a one-line field (lively.md, 85). A slash with no spaces round
 # it (a URL, 1/2) is left alone.

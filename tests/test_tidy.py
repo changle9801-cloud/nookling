@@ -191,3 +191,22 @@ def test_the_page_sets_it_and_tidies_now(db):
     app.state.tidier.ask = Model({"owner": [], "members": []})
     c.post("/api/chat", json={"text": "今天好累"})
     assert c.post("/api/tidy/now").json()["last"]["what"] == "群聊"
+
+
+def test_everyone_who_spoke_keeps_something_of_it_her_own_words_if_left_out(db):
+    """(lively.md, 126) DeepSeek brought up a piece of news and was left out of the one line each the others got."""
+    _, a, b = family(db)
+    news = "刚才看到个标题说 Anthropic 上市了"
+    lines = [("owner", "你们今天都在干嘛"), ("a", "喂猫"), ("b", news), ("b", "[表情:吃瓜]"), ("a", "没看到这条")]
+    said = []
+    for i, (who, text) in enumerate(lines):
+        sid, name = {"owner": (OWNER, "小林"), "a": (a["id"], a["name"]), "b": (b["id"], b["name"])}[who]
+        said.append(transcript.save(db, sid, name, text, [], T0 + 60 * i))
+    many = [{"name": "大阪", "text": f"第{i}件事"} for i in range(5)]
+    model = Model({"owner": [], "members": many})
+    asyncio.run(tidier(db, model, at=T0 + 300 + tidy.QUIET + 1).step())
+    assert "每位都要写" in model.prompts[0]
+    mine = [m["text"] for m in memory.visible(db, a["id"]) if m["layer"] == "experience"]
+    assert sorted(mine) == ["第0件事", "第1件事", "第2件事"]  # at most EACH_MOST each
+    [hers] = [m for m in memory.visible(db, b["id"]) if m["layer"] == "experience"]
+    assert hers["text"] == "在群里说了：刚才看到个标题说 Anthropic 上市了" and hers["source"] == f"message:{said[2].id}"

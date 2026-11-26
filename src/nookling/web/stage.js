@@ -19,6 +19,7 @@ import { happeningsPage } from "/static/happenings.js";
 import { modelPage } from "/static/models.js";
 import { notesCard } from "/static/notes.js";
 import { live } from "/static/live.js";
+import { easel } from "/static/paintview.js";
 import { icon } from "/static/icons.js";
 import { api, h, hint, iconButton } from "/static/ui.js";
 
@@ -362,6 +363,7 @@ export async function stage({ app, about, talk, fam, settings, plugins, hooks, s
   });
   arr.tools([iconButton("models", `${t("stage.models")}：${t("stage.what_furniture_is_for")}`, () => models.open("furniture"))]);
   const arrange = h("section", { class: "panel" }, arr.panel);
+  const painting = easel(); // one of them painting with the 画笔, watched as she goes (lively.md, 129)
   const news = feedPanel({ family: fam.list, dot: (on) => tabButtons.find((b) => b.dataset.key === "feed")?.classList.toggle("dot-on", on) });
   const minds = memoryPanel({ family: fam.list });
   // A red dot on 布置 while wishes wait for an answer, and on 报修 while repairs and asks do.
@@ -464,7 +466,7 @@ export async function stage({ app, about, talk, fam, settings, plugins, hooks, s
   new ResizeObserver(inset).observe(bar);
   NARROW.addEventListener("change", () => show(open));
 
-  app.replaceChildren(stageEl, bar, rail, side, win, pill, status, toast, clockDock);
+  app.replaceChildren(stageEl, bar, rail, side, win, pill, status, toast, clockDock, painting.box);
   setBig(remembered(CHAT_BIG) === "1");
   setChat(chatOpen && !(NARROW.matches && open !== "closed"));
   if (open === "arrange" && chatOpen) { // came back to arranging: the same as opening it
@@ -512,6 +514,7 @@ export async function stage({ app, about, talk, fam, settings, plugins, hooks, s
       else if (e.type === "left") { data.left = e.left; view.setLeft(e.left); arr.refresh(); } // a small thing put down or taken away
       else if (e.type === "carry") view.carry(e); // she picked a piece up in the storage room: it goes with her
       else if (e.type === "activity") { news.add(e.activity); view.done(e.activity.member); }
+      else if (e.type === "painting") painting.show(e); // she is painting with the 画笔: her sheet in a corner
       else if (e.type === "wishes") { wishDot(); arr.refresh(); fixes.refresh(); }
       else if (e.type === "happenings") happ.refresh(); // something happened, or one of them went out to it
       else if (e.type === "memories") {

@@ -124,3 +124,20 @@ def test_stepping_back_to_watch_it_or_only_watching_it(kept):
     assert cat.with_stay(life, members.get(db, a["id"]), "看着窗外发呆") is None  # not about the cat
     assert cat.with_stay(life, members.get(db, a["id"]), "站着看缺月") == ""  # by it, watching: as before
     assert gap(house, a, store.state(db, "cat")["there"]) < 1.2
+
+
+def test_past_her_visits_she_goes_to_the_cat_that_comes_for_her_not_the_one_in_her_room(kept, monkeypatch):
+    """lively.md, 130: only the hungry one was on her menu; she was sent to the one in her room seven times, and told
+    each time she had been twice today."""
+    db, house, life, a, b, clock, eyes = kept
+    house.wander(a["id"], "stand", "kitchen")
+    states = {"cat": {"there": {"room": "kitchen"}}, "cat-hungry00": {"there": {"room": "living"}}}
+    monkeypatch.setattr(store, "cats", lambda db: list(states))
+    monkeypatch.setattr(store, "state", lambda db, cid: states[cid])
+    monkeypatch.setattr(cat, "wants", lambda st, mid, now: False)
+    monkeypatch.setattr(cat, "comes_for", lambda st, mid, now: st is states["cat-hungry00"])
+    she = members.get(db, a["id"])
+    assert cat._which(db, house, she, {}) == "cat"  # under the day's two: the one in her room, as before
+    twice_today(db, a, clock)
+    assert cat._which(db, house, she, {}) == "cat-hungry00"
+    assert cat._which(db, house, she, {"cat": "cat"}) == "cat"  # the one she named, still

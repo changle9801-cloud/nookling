@@ -92,8 +92,8 @@ def _deeds(db: Database, member_id: str, now: float) -> list[str]:
 
 def _lately(db: Database, member_id: str, now: float, within: float = DID_LATELY) -> dict | None:
     return db.one(
-        "SELECT at, summary FROM activities WHERE member = ? AND status = 'done' AND summary != '' AND at > ? "
-        "AND action != 'tool' ORDER BY at DESC LIMIT 1",
+        "SELECT at, summary, trigger FROM activities WHERE member = ? AND status = 'done' AND summary != '' "
+        "AND at > ? AND action != 'tool' ORDER BY at DESC LIMIT 1",
         (member_id, now - within),
     )
 
@@ -192,7 +192,9 @@ def _notes_read(db: Database, member: dict, family: list[dict], name: str, now: 
 
 
 def see(db: Database, house: House, member: dict, family: list[dict], busy: set[str], last_owner_word: float = 0.0,
-        now: float | None = None) -> str:  # fmt: skip
+        now: float | None = None, chatting: bool = False) -> str:  # fmt: skip
+    """What she can see of the home now. ``chatting``: for a turn in the chat, which is not told what the owner did to
+    her on the desktop the way her own thinking is (pokes.told), so it is said here (lively.md, 128)."""
     now = time.time() if now is None else now
     mid = member["id"]
     lines = ["[现在的家]", f"- 你：{house.describe(mid, me=True)}"]
@@ -206,6 +208,15 @@ def see(db: Database, house: House, member: dict, family: list[dict], busy: set[
     did = _lately(db, mid, now, 7200)
     if did:
         lines.append(f"- 你 {ago(now - did['at'])}：{did['summary']}")
+        # What the owner did on the desktop that she answered (lively.md, 128): without it, "小林，拍到了" (her pat
+        # felt) was read back in the chat as a photo taken, and a photo nobody had was asked after.
+        why = str(did["trigger"] or "")
+        if why.startswith(f"{owner.name(db) or '主人'}在桌面上"):
+            lines[-1] += f"（那是因为{why}）"
+    if chatting:
+        from . import pokes  # here: pokes uses this module
+
+        lines += pokes.lately(db, mid, owner.name(db) or "主人", now)
     if (go := budget.energy(db, member, now)) is not None:  # (lively.md, 93)
         lines.append(f"- 你的精力：{budget.energy_words(go)}")
     name = cards.calls(member, owner.name(db) or "主人")

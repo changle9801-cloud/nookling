@@ -56,6 +56,29 @@ export function budgetPanel({ family, changed = () => {} }) {
     const calls = h("input", { type: "number", min: 0, step: 1, value: s.calls, placeholder: t("budget.no_limit") });
     const chat = h("input", { type: "number", min: 0, step: "0.01", value: s.chat ?? "", placeholder: t("budget.no_limit") });
     const energy = h("input", { type: "number", min: 0, step: 10, value: s.energy ?? "", placeholder: t("budget.no_limit") }); // (lively.md, 93)
+    // Each one's own energy, beside what she has used of it today and, where she costs money, about what a day of it
+    // costs at what her calls have cost lately (lively.md, 125). Empty: the family's number above.
+    const each = s.each || {};
+    const energies = family().filter((m) => each[m.id]).map((m) => {
+      const e = each[m.id];
+      const input = h("input", { type: "number", min: 0, step: 10, value: e.own ? e.of : "",
+        placeholder: t("budget.energy_same", { a: energy.value || t("budget.no_limit") }) });
+      const cost = h("span", { class: "muted small" });
+      const today = h("span", { class: "muted small" });
+      const redo = () => {
+        const n = input.value !== "" ? Number(input.value) : energy.value !== "" ? Number(energy.value) : null;
+        input.placeholder = t("budget.energy_same", { a: energy.value || t("budget.no_limit") });
+        today.textContent = t("budget.energy_today", { a: n == null ? e.used : `${e.used} / ${n}` });
+        cost.textContent = !e.priced ? t("budget.energy_free")
+          : e.per_call == null ? t("budget.energy_no_price")
+          : n == null ? t("budget.energy_per_call", { a: money(e.per_call, e.currency) })
+          : t("budget.energy_money", { a: money(e.per_call * n, e.currency) });
+      };
+      input.addEventListener("input", redo);
+      energy.addEventListener("input", redo);
+      redo();
+      return [m, input, h("div", { class: "energy-row" }, h("span", {}, m.name), input, h("div", { class: "energy-says" }, today, cost))];
+    });
     const shares = family().map((m) => [m, h("input", {
       type: "number", min: 0, max: 100, step: 5, value: s.shares[m.id] != null ? Math.round(s.shares[m.id] * 100) : "",
       placeholder: t("budget.shared"),
@@ -65,6 +88,7 @@ export function budgetPanel({ family, changed = () => {} }) {
       form(t("budget.save"), async () => {
         const saved = await api("PUT", "/api/budget", {
           daily: daily.value, currency: currency.value, rate: rate.value, calls: calls.value, chat: chat.value, energy: energy.value,
+          energy_of: Object.fromEntries(energies.filter(([, input]) => input.value !== "").map(([m, input]) => [m.id, Number(input.value)])),
           shares: Object.fromEntries(shares.filter(([, input]) => input.value !== "").map(([m, input]) => [m.id, Number(input.value) / 100])),
         });
         show(saved);
@@ -73,6 +97,8 @@ export function budgetPanel({ family, changed = () => {} }) {
       h("div", { class: "two" }, field(t("budget.background_budget_per_day"), daily, t("budget.daily_hint")), field(t("budget.currency"), currency, t("budget.prices_in_the_other"))),
       h("div", { class: "two" }, field(t("budget.rate_yuan_per_us"), rate), field(t("budget.background_calls_per_day"), calls, t("budget.local_models_cost_nothing"))),
       h("div", { class: "two" }, field(t("budget.chat_budget_per_day"), chat, t("budget.for_chats_you_start")), field(t("budget.energy_per_day"), energy, t("budget.energy_hint"))),
+      energies.length ? h("div", { class: "field" }, h("span", {}, t("budget.energy_each"), hint(t("budget.energy_each_hint"))),
+        h("div", { class: "energy-rows" }, ...energies.map(([, , row]) => row))) : null,
       shares.length ? h("div", { class: "field" }, h("span", {}, t("budget.share_per_member"), hint(t("budget.empty_means_everyone_shares"))),
         h("div", { class: "shares" }, ...shares.map(([m, input]) => h("label", {}, h("span", { class: "small" }, m.name), input)))) : null));
     el.replaceChildren(...[modes, said, today,

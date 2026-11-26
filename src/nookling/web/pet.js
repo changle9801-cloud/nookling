@@ -6,9 +6,15 @@
 // what was done (pokes.py); what she does about it is hers. Dragged, the window goes with the mouse; the wheel turns
 // the view round her, and with Ctrl brings it nearer or further. The desktop shell (desktop/) gives the page
 // ``window.pet``; opened in a browser, it works without one.
+//
+// The owner at the computer (lively.md, 127): the shell says how long it has been left alone, and the page tells the
+// home. One of them who comes to find the owner takes the corner for a while: she waves, and what she says stays
+// over her head with 回她 under it. The owner's answer goes to the family chat, to her; hers comes back over her head.
+// Left a while with nothing said, the corner goes back to whoever the owner had chosen.
 
 import * as THREE from "three";
 import { HouseView } from "/static/house3d.js";
+import { sheet as paintSheet } from "/static/paintview.js";
 
 const FPS = 30; // a corner of the screen, all day: no need for more
 const NEAR = 1.1; // metres: a piece this near her is drawn with her (the desk at her chair, the shelf she reads at)
@@ -26,11 +32,14 @@ const ACTS_FOR = 6000; // ms the buttons stay up when nothing is chosen
 const VIEW = "nookling.pet.view"; // the owner's turn and distance, kept
 const DRAG = 7; // px the mouse moves, held down, before it is the window being moved and not a click
 const BUBBLE = 9000; // ms a thing she said stays, and as much again for a long one
+const CALLING = 3 * 60 * 1000; // ms one who came to find the owner keeps the corner, and stays over her head
+const TALKING = 3 * 60 * 1000; // ms after the last word either way that the corner goes back
 const KEY = "nookling.pet.member";
 const shell = window.pet || null;
 
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"), bubble = $("bubble"), away = $("away"), menu = $("menu"), actsBox = $("acts");
+const replyBox = $("reply"), replyText = $("reply-text");
 const asked = new URLSearchParams(location.search);
 let data = null, current = asked.get("member") || load() || "", bubbleUntil = 0, lastHit = null, listed = "";
 
@@ -253,13 +262,107 @@ function labels() {
   }
 }
 
-function say(text, said = false, ms = BUBBLE) {
-  const short = text.length > 90 ? `${text.slice(0, 88)}…` : text;
-  bubble.textContent = short;
+// ``said``: her own words (a line of hers can be answered: 回她 under it). ``image``: a picture she drew, over them.
+function say(text, said = false, ms = BUBBLE, image = "") {
+  const long = calling ? 160 : 90;
+  const short = text.length > long ? `${text.slice(0, long - 2)}…` : text;
+  const words = Object.assign(document.createElement("span"), { textContent: short });
+  bubble.replaceChildren(words);
+  if (image) bubble.prepend(Object.assign(document.createElement("img"), { className: "pet-paint", src: `/api/images/${image}`, alt: "" }));
+  if (said && replyBox.hidden) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "answer", textContent: "回她" });
+    b.onclick = (e) => { e.stopPropagation(); openReply(); };
+    bubble.append(b);
+  }
   bubble.classList.toggle("said", said);
   bubble.hidden = false;
   bubbleUntil = performance.now() + ms + (said ? short.length * 120 : 0);
 }
+
+// ---- the one in the corner painting with the 画笔 (lively.md, 129): her sheet over her head as she goes ----
+
+let painting = null; // {drawing, sheet}
+function paints(e) {
+  if (e.member !== current) return;
+  if (e.done) {
+    painting?.sheet.stop();
+    painting = null;
+    say(`画好了「${e.title}」`, false, TALKING, e.file);
+    return;
+  }
+  if (!painting || painting.drawing !== e.drawing) {
+    painting?.sheet.stop();
+    painting = { drawing: e.drawing, sheet: paintSheet() };
+    painting.sheet.canvas.classList.add("pet-paint");
+  }
+  const words = Object.assign(document.createElement("span"), { textContent: `在画「${e.title}」· ${e.pass}/${e.of}` });
+  bubble.replaceChildren(painting.sheet.canvas, words);
+  bubble.classList.remove("said");
+  bubble.hidden = false;
+  bubbleUntil = performance.now() + TALKING;
+  painting.sheet.add(e.strokes || []);
+}
+
+// ---- one of them came to find the owner, and the owner answering (lively.md, 127) ----
+
+let calling = null, back = "", talkUntil = 0;
+function come(e) {
+  if (!(data?.people || []).some((p) => p.id === e.calling)) return;
+  if (!calling) back = current;
+  calling = e.calling;
+  if (current !== e.calling) choose(e.calling, false);
+  const f = her(), w = where();
+  if (f && w?.pose === "stand" && !f.path.length && !f.playUse("beckon", 0.2)) f.talk();
+  else f?.talk();
+  say(e.text, true, CALLING);
+  talkUntil = performance.now() + CALLING;
+  shell?.front?.();
+}
+
+function openReply() {
+  const p = person();
+  if (!p) return;
+  replyText.placeholder = `回${p.name}…`;
+  replyBox.hidden = false;
+  bubble.querySelector(".answer")?.remove();
+  hit(true);
+  replyText.focus();
+  talkUntil = performance.now() + TALKING;
+}
+
+function closeReply() {
+  replyBox.hidden = true;
+  replyText.value = "";
+  replyText.blur();
+}
+
+async function sendReply() {
+  const text = replyText.value.trim(), p = person();
+  if (!text || !p) return;
+  replyText.value = "";
+  talkUntil = performance.now() + TALKING;
+  const r = await fetch("/api/pet/reply", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ member: p.id, text }) }).catch(() => null);
+  if (!r?.ok) { replyText.value = text; say("没发出去：小窝没连上"); return; }
+  say(`（你：${text}）`, false, 4000);
+}
+
+replyText.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(); }
+  else if (e.key === "Escape") closeReply();
+});
+$("reply-send").onclick = (e) => { e.stopPropagation(); sendReply(); };
+
+// Nothing more said either way for a while: the reply box goes, and the corner goes back to whoever it was.
+setInterval(() => {
+  if (performance.now() < talkUntil || (document.activeElement === replyText && replyText.value)) return;
+  if (!replyBox.hidden) closeReply();
+  if (calling) {
+    calling = null;
+    if (back && back !== current) choose(back, false);
+    back = "";
+  }
+}, 5000);
 
 function tag() {
   const p = person(), w = where();
@@ -283,10 +386,13 @@ function tellShell() {
   shell?.members(list, current);
 }
 
-function choose(id) {
+// ``kept``: the owner chose her (remembered); not when one who came to find the owner takes the corner for a while.
+function choose(id, kept = true) {
   if (!(data?.people || []).some((p) => p.id === id)) return;
+  if (kept) { calling = null; back = ""; }
+  if (id !== current) closeReply();
   current = id;
-  keep(id);
+  if (kept) keep(id);
   aim.set = false;
   bubble.hidden = true;
   tag();
@@ -413,7 +519,7 @@ function hideActs() {
 // Only where she is (and the words on her) catches the mouse; the rest of the window lets clicks through.
 function over(x, y) {
   if (!menu.hidden) return true;
-  for (const el of [bubble, away, ...(actsBox.hidden ? [] : actsBox.children)]) {
+  for (const el of [bubble, away, replyBox, ...(actsBox.hidden ? [] : actsBox.children)]) {
     if (el.hidden) continue;
     const r = el.getBoundingClientRect();
     if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
@@ -452,6 +558,7 @@ document.addEventListener("mousemove", (e) => {
 document.addEventListener("mouseleave", () => { if (!down) hit(false); });
 document.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || (!menu.hidden && menu.contains(e.target)) || actsBox.contains(e.target)) return;
+  if (replyBox.contains(e.target) || bubble.contains(e.target)) return; // answering her, not moving the window
   if (!menu.hidden) { menu.hidden = true; return; }
   if (!actsBox.hidden) { hideActs(); return; }
   if (!over(e.clientX, e.clientY)) return;
@@ -487,6 +594,14 @@ document.addEventListener("contextmenu", (e) => {
 });
 shell?.onChoose((id) => choose(id));
 shell?.onResetView?.(() => resetView());
+// How long the computer has been left alone, and 先别打扰: the home's to know (lively.md, 127).
+const toDesk = (body) => fetch("/api/pet/desk", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body) }).catch(() => null);
+shell?.onIdle?.((seconds) => toDesk({ idle: seconds }));
+shell?.onQuiet?.(async (how) => {
+  const r = await toDesk({ quiet: how });
+  if (r?.ok) say(how ? "（好，先不来找你）" : "（她们可以来找你了）", false, 2500);
+});
 
 // ---- the home, and what changes in it ----
 
@@ -534,9 +649,16 @@ function connect() {
     else if (e.type === "left") view.setLeft(e.left);
     else if (e.type === "carry") view.carry(e);
     else if (e.type === "say" && e.member === current) { say(e.text, true); her()?.talk(); }
-    else if (e.type === "message" && e.message?.speaker === current) { say(e.message.text, true); her()?.talk(); }
+    else if (e.type === "message" && e.message?.speaker === current) {
+      const talking = calling || !replyBox.hidden;
+      say(e.message.text, true, talking ? TALKING : BUBBLE, (e.message.image || "").startsWith("dr-") ? e.message.image : "");
+      her()?.talk();
+      if (talking) talkUntil = performance.now() + TALKING;
+    }
+    else if (e.type === "painting") paints(e);
     else if (e.type === "pet") { // from 设置 (lively.md, 119, 120): off, someone else, what shows on a click
       if (e.quit) shell?.quit?.();
+      else if (e.calling) come(e); // she came to find the owner (lively.md, 127)
       else if (e.member) choose(e.member);
       else if (Array.isArray(e.items)) { items = e.items; hideActs(); }
       else if (Array.isArray(e.acts)) { items = plain(e.acts); hideActs(); } // a home from before pictures

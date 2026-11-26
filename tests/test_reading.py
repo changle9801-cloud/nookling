@@ -4,6 +4,7 @@ import asyncio
 import json
 import random
 import socket
+import time
 
 import httpx2
 import pytest
@@ -202,4 +203,48 @@ def test_something_new_about_her_interests_makes_it_her_turn(db):
     s = Scheduler(db, life, present=lambda: True, rng=random.Random(1))
     due = {m["name"]: why for m, why in s.due()}
     assert due["大阪"] == "阅读清单里来了你可能感兴趣的《Jupiter is bright tonight》"
-    assert due["阿紫"] == "阅读清单里来了你可能感兴趣的《A quiet film》"
+    assert "阿紫" not in due  # one of them at a time (lively.md, 130)
+    assert s._new_reading(members.get(db, b["id"])) == "阅读清单里来了你可能感兴趣的《A quiet film》"
+
+
+def test_the_reading_list_calls_her_once_in_a_few_hours_and_not_when_she_is_tired(db, monkeypatch):
+    """lively.md, 128: one nudge for every new item, and the home looked all over the place."""
+    from nookling import budget, scheduler
+
+    house, a, b = family(db)
+    life = Life(db, house, Conversation(db))
+    t = [time.time()]
+    s = Scheduler(db, life, present=lambda: True, rng=random.Random(1), now=lambda: t[0])
+    sql = "INSERT INTO activities (at, member, action, status, trigger) VALUES (?, ?, 'read', 'done', ?)"
+    db.execute(sql, (t[0] - scheduler.READING_APART - 60, a["id"], scheduler.NEW_READING + "《Coffee and sleep》"))
+    due = {m["name"]: why for m, why in s.due()}
+    assert "大阪" not in due and due["阿紫"].startswith(scheduler.NEW_READING)
+    t[0] += scheduler.READING_EVERY
+    s.next_at.clear()
+    assert {m["name"]: why for m, why in s.due()}["大阪"].startswith(scheduler.NEW_READING)
+    monkeypatch.setattr(budget, "energy", lambda db, m, now=None: {"left": budget.TIRED_AT - 1})
+    s.next_at = {a["id"]: t[0] + 86400, b["id"]: t[0] + 86400}
+    assert s.due() == []  # tired: it waits for her own turn
+
+
+def test_the_reading_list_gets_her_up_for_her_own_words_whole_and_one_of_them_at_a_time(db):
+    """lively.md, 130: cut down, 林间小世界 and 游戏开发 found 世界 and 开发 in a piece on new cars; at 09:30 three
+    of them were got up at once, and none read."""
+    from nookling import scheduler, tastes
+
+    house, a, b = family(db)
+    db.execute("UPDATE members SET interests = '林间小世界、游戏开发' WHERE id = ?", (b["id"],))
+    assert {"世界", "开发"} <= set(tastes.like_words(db, members.get(db, b["id"])))  # still found in the chat
+    assert not {"世界", "开发"} & set(tastes.own_words(db, members.get(db, b["id"])))
+    db.execute("UPDATE items SET title = '新车开发了一个新世界', summary = '' WHERE title = 'A quiet film'")
+    life = Life(db, house, Conversation(db))
+    t = [time.time()]
+    s = Scheduler(db, life, present=lambda: True, rng=random.Random(1), now=lambda: t[0])
+    assert s._new_reading(members.get(db, b["id"])) is None
+    db.execute("UPDATE items SET title = '游戏开发：一张地图改了三回' WHERE title = '新车开发了一个新世界'")
+    assert s._new_reading(members.get(db, b["id"])).endswith("《游戏开发：一张地图改了三回》")
+    sql = "INSERT INTO activities (at, member, action, status, trigger) VALUES (?, ?, 'read', 'done', ?)"
+    db.execute(sql, (t[0] - 60, a["id"], scheduler.NEW_READING + "《Jupiter is bright tonight》"))
+    assert s._new_reading(members.get(db, b["id"])) is None  # 大阪 was got up for one a minute ago
+    t[0] += scheduler.READING_APART
+    assert s._new_reading(members.get(db, b["id"])) is not None

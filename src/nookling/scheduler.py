@@ -53,6 +53,12 @@ RESTED = 2  # she rested this many times in a row...
 PULL_EVERY = 3600  # seconds between the turns that something she cannot put down gets her
 PULLED = "还惦记着："
 TAKE_UP = "想起来要接着说："
+NEW_READING = "阅读清单里来了你可能感兴趣的"
+# The reading list brought her turn forward once in this long at most (lively.md, 128): with one for every new item,
+# in a day 8 of Codex's turns were a different headline each, read and dropped, and the home looked all over the place.
+READING_EVERY = 3 * 3600
+# ...and one of them at a time (lively.md, 130): at 09:30 three were got up by three headlines at once, none read.
+READING_APART = 30 * 60
 # A thread that got her a turn and came to nothing (she stayed where she was) comes back later each time
 # (lively.md, 65): after two days, then four, then eight, and no further apart than that.
 NOTHING_CAME = ("stay", "rest")
@@ -123,14 +129,22 @@ class Scheduler:
         return self.db.one("SELECT max(at) AS at FROM activities WHERE member = ?", (member_id,))["at"] or 0
 
     def _new_reading(self, member: dict) -> str | None:
-        """Something about what she is into came in on the reading list since she last did anything."""
-        words = tastes.like_words(self.db, member, self.now())
-        if not words:
+        """Something about what she is into came in on the reading list since she last did anything: one of her
+        own words in it whole (tastes.own_words), not a piece cut from one."""
+        words, own = tastes.like_words(self.db, member, self.now()), tastes.own_words(self.db, member, self.now())
+        if not own:
+            return None
+        sql = "SELECT max(at) AS at FROM activities WHERE member = ? AND trigger LIKE ?"
+        brought = self.db.one(sql, (member["id"], NEW_READING + "%"))["at"]
+        if brought and self.now() - brought < READING_EVERY:
+            return None
+        anyone = self.db.one("SELECT max(at) AS at FROM activities WHERE trigger LIKE ?", (NEW_READING + "%",))["at"]
+        if anyone and self.now() - anyone < READING_APART:
             return None
         since = max(self._last(member["id"]), self.now() - 86400)
         for item in reading.for_her(self.db, member, limit=5, since=since, words=words):
-            if reading.matches(item, words):
-                return f"阅读清单里来了你可能感兴趣的《{item['title']}》"
+            if reading.matches(item, own):
+                return f"{NEW_READING}《{item['title']}》"
         return None
 
     def _thread(self, member: dict) -> dict | None:
@@ -164,6 +178,10 @@ class Scheduler:
             return None
         top = cares.strongest(self.db, member["id"], self.now())
         return top if top and top["pull"] >= cares.URGE else None
+
+    def _tired(self, member: dict, now: float) -> bool:
+        go = budget.energy(self.db, member, now)
+        return go is not None and go["left"] < budget.TIRED_AT
 
     def _spent(self, member_id: str) -> float:
         return budget.spent(self.db, by_owner=False, member=member_id, now=self.now())["cost"]
@@ -213,10 +231,14 @@ class Scheduler:
             if not why and (thread := self._thread(m)):
                 waiting[m["id"]] = thread
                 why = TAKE_UP + thread["text"]
-            if not why and (care := self._pulling(m)):
+            # Tired, what she carries in her head and what came in on the reading list wait for her own turn
+            # (lively.md, 128): called up by one, she lay down, and the next time it was another.
+            tired = not why and self._tired(m, now)
+            if not why and not tired and (care := self._pulling(m)):
                 pulling[m["id"]] = care
                 why = PULLED + cares.what_pulls(care)
-            why = why or self._new_reading(m)
+            if not why and not tired and not any(w.startswith(NEW_READING) for _, w in picks):
+                why = self._new_reading(m)  # one at a time (READING_APART)
             if why:
                 picks.append((m, why))
         if present or s["mode"] == "always":

@@ -37,6 +37,7 @@ SHOWN = ("wave", "pat", "poke")  # shown when she is clicked, until the owner ch
 TOGETHER = 10 * 60  # seconds: what is done this close to the last is told together
 SOONER_EVERY = 30 * 60  # seconds: it brings her turn forward no more often than this
 FORGOTTEN = 2 * 86400  # older than this when she next thinks, it is no longer worth telling
+IN_CHAT = 30 * 60  # seen in the chat for this long after (lively.md, 128)
 WHY = "{owner}在桌面上{did}"
 
 
@@ -115,6 +116,21 @@ def turn(db: Database, member_id: str, owner_name: str, now: float | None = None
     return WHY.format(owner=owner_name, did=_did(p, next(iter(_acts(p)))))
 
 
+def _all_did(p: dict) -> str:
+    return "，又".join(_did(p, a) + (f"（{n} 下）" if n > 1 else "") for a, n in _acts(p).items())
+
+
+def lately(db: Database, member_id: str, owner_name: str, now: float | None = None) -> list[str]:
+    """For her in the chat (lively.md, 128): what the owner did to her on the desktop a little while ago. She is told
+    of it once as she stops to think; talking, she saw only what she said back ("小林，拍到了", her pat felt), and
+    asked what she had been up to, made a photo of it."""
+    now = time.time() if now is None else now
+    p = _all(db).get(member_id)
+    if not p or now - float(p.get("last") or 0) > IN_CHAT:
+        return []
+    return [f"- {owner_name}{ago(now - float(p.get('last') or now))}在桌面上{_all_did(p)}（对小小的你）"]
+
+
 def told(db: Database, member_id: str, owner_name: str, now: float | None = None) -> list[str]:
     """For her as she stops to think: what was done to her that she has not been told of, once."""
     now = time.time() if now is None else now
@@ -127,7 +143,7 @@ def told(db: Database, member_id: str, owner_name: str, now: float | None = None
     _save(db, pokes)
     if now - float(p.get("last") or 0) > FORGOTTEN:
         return []
-    did = "，又".join(_did(p, a) + (f"（{n} 下）" if n > 1 else "") for a, n in _acts(p).items())
+    did = _all_did(p)
     when = ago(now - float(p.get("first") or now))
     if p.get("asleep"):
         then = f"你睡着的时候，{owner_name}{when}在桌面上{did}。"

@@ -286,6 +286,42 @@ def energy(db: Database, member: dict, now: float | None = None) -> dict | None:
             "back": since + 86400}  # fmt: skip
 
 
+PRICE_DAYS = 3  # her background calls this far back give what one costs her
+
+
+def each(db: Database, now: float | None = None) -> dict:
+    """Each member's energy as the settings page shows it (lively.md, 125): her number (``own``: set for her, not the
+    family's), what she has used of it since she got up, and, on a connection that costs money, about what one of her
+    calls has cost lately, in the connection's currency, so what a day of her energy costs can be read beside it.
+    ``per_call`` None: no prices (a subscription, a local model) or nothing to go by yet."""
+    now = clock() if now is None else now
+    s = settings(db)
+    out = {}
+    for m in db.all("SELECT * FROM members ORDER BY position, created_at"):
+        mid, conn = m["id"], connection_of(db, m["id"])
+        used = db.one(
+            "SELECT count(*) AS n FROM calls WHERE member = ? AND by_owner = 0 AND at >= ?", (mid, woke(db, m, now))
+        )["n"]
+        priced = conn is not None and not costs_nothing(conn)
+        per_call = None
+        if priced:
+            row = db.one(
+                "SELECT count(*) AS n, coalesce(sum(cost), 0) AS cost FROM calls WHERE member = ? AND by_owner = 0 "
+                "AND connection_id = ? AND cost IS NOT NULL AND at >= ?",
+                (mid, conn["id"], now - PRICE_DAYS * 86400),
+            )
+            per_call = round(row["cost"] / row["n"], 6) if row["n"] else None
+        out[mid] = {
+            "of": s["energy_of"].get(mid, s["energy"]),
+            "own": mid in s["energy_of"],
+            "used": used,
+            "priced": priced,
+            "per_call": per_call,
+            "currency": (conn or {}).get("currency") or "USD",
+        }
+    return out
+
+
 def worn_out(db: Database, member: dict, now: float | None = None) -> bool:
     e = energy(db, member, now)
     return e is not None and e["left"] <= 0
@@ -351,4 +387,5 @@ def status(db: Database, *, present: bool, now: float | None = None) -> dict:
         "owner": spent(db, by_owner=True, now=now),
         "stopped": background_ok(db, None, present=present, now=now),
         "chat_stopped": chat_ok(db, now),
+        "each": each(db, now),
     }

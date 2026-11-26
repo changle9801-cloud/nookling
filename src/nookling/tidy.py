@@ -20,6 +20,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 
 from . import (
     budget,
@@ -44,6 +45,11 @@ RETRY = 1800  # after the model failed, wait this long
 SEGMENT = 120  # messages read at most in one go; anything older than that is let go
 CONTEXT = 6  # earlier messages shown, so the start makes sense
 MIN_MESSAGES = 4  # a stretch without the owner, shorter than this, is not worth a call
+# (lively.md, 126) Everyone who spoke in a stretch keeps something of it, up to so many things each: DeepSeek, who
+# had brought up a piece of news, was left out of the one line each the others got, and two days later no one
+# remembered she had. Left out all the same: what she said, in her own words.
+EACH_MOST = 3
+OWN_WORDS = "在群里说了：{said}"
 KNOWN = 30  # memories shown so nothing is written twice
 WEEKLY_MIN = 40  # a member remembering more than this gets her memories tidied once a week
 WEEK = 7 * 86400
@@ -96,7 +102,7 @@ CHAT_PROMPT = """下面是家里群聊的一段。「{owner}」是家里唯一�
 - quote 要从{owner}那条消息里原样抄，一字不改，至少 4 个字（那条消息比 4 个字短就抄整条）。
 - 「之前」的几条只是让你看懂开头，不用整理。
 - 已经记得的、意思一样的不要再写；说法变了的写新的，把旧的编号放进 replaces。
-- members 只写这段里说过话的家人，每位最多一条，没什么可记的就不写。
+- members：这段里说过话的家人，每位都要写，一条写一件事；这段长、她聊了好几件事，可以写两三条。她自己提起的话题、别人问她或告诉她的事要写进去，别只写喂猫、摸猫这种天天做的事。
 - members 里的 felt：她在这段里自己说出口的感觉，从她自己的那几句话里原样抄一个词或半句（她说了「笑死」「有点冤」「看得很爽」就抄这个），一字不改。她没说出感觉就留空，不要替她总结、推测，也不要换个说法。
 {views_rule}
 - threads 只写真没聊完的：说好以后再聊的、没聊出结论的、到某天该问一句的（{owner}说「明天面试」，就是后天问问面试怎么样）。who 一般是聊这件事的那位；when 是合适的时候，按上面的现在推算。「还没聊完的」里已经有的不要再写。
@@ -579,18 +585,31 @@ class Tidier:
                 if isinstance(old, int) and old in shown_ids and old != row["id"]:
                     memory.merge(self.db, old, row["id"])
             added += 1
+        kept: Counter = Counter()
         for item in got.get("members") or []:
             if not isinstance(item, dict):
                 continue
             name = str(item.get("name", "")).strip()
             mid = next((i for i, n in speakers.items() if n == name and i in family), None)
             text = life.text_of(item.get("text"), 200)
-            if mid is None or not text:
+            if mid is None or not text or kept[mid] >= EACH_MOST:
                 continue
             hers = [m for m in new if m.speaker_id == mid]
             felt = own_words(item.get("felt"), hers)
             guessed += bool(memory.feeling(item.get("felt"))) and not felt
             memory.add(self.db, mid, "experience", text, source=f"message:{hers[0].id}", felt=felt, now=self.now())
+            kept[mid] += 1
+            added += 1
+        for mid in speakers:  # left out: what she said, as she said it (lively.md, 126)
+            hers = [m for m in new if m.speaker_id == mid]
+            said = "／".join(
+                " ".join(m.text.split()) for m in hers if m.text.strip() and not m.text.startswith("[表情")
+            )
+            if mid not in family or kept[mid] or not said:
+                continue
+            text = OWN_WORDS.format(said=said)
+            text = text if len(text) <= 200 else text[:199] + "…"
+            memory.add(self.db, mid, "experience", text, source=f"message:{hers[0].id}", now=self.now())
             added += 1
         talkers = {family[i]["name"]: family[i] for i in speakers if i in family}
         hers_said = {who["id"]: [m.text for m in new if m.speaker_id == who["id"]] for who in talkers.values()}

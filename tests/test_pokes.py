@@ -188,3 +188,25 @@ def test_when_she_stops_to_think_she_is_told(db, monkeypatch):
     (asked,) = [p for p in model.prompts if "现在想做什么" in p]
     assert "[小林在桌面上找你]" in asked and "- 小林2 分钟前在桌面上戳了戳你。你那会儿正在看书。" in asked
     assert "小林在桌面上戳了戳你" in asked.split("[这次的由头]")[1]
+
+
+def test_talking_she_knows_what_was_done_to_her_on_the_desktop_and_why_she_went_there(db):
+    """lively.md, 128: patted, she went to the desktop to say "拍到了"; asked in the chat what she had been up to, she
+    saw only that, and made it a photo."""
+    from nookling import house_now
+
+    house, a = placed(db)
+    me = members.get(db, a["id"])
+    pokes.poke(db, house, a["id"], NOON, act="pat")
+    talking = house_now.see(db, house, me, [me], set(), now=NOON + 3 * MIN, chatting=True)
+    assert "- 小林3 分钟前在桌面上拍了拍你的头（对小小的你）" in talking
+    thinking = house_now.see(db, house, me, [me], set(), now=NOON + 3 * MIN)
+    assert "拍了拍你的头" not in thinking  # her own thinking is told it by pokes.told, once
+    later = house_now.see(db, house, me, [me], set(), now=NOON + pokes.IN_CHAT + MIN, chatting=True)
+    assert "拍了拍你的头" not in later
+    db.execute(
+        "INSERT INTO activities (at, member, action, status, summary, trigger) VALUES (?, ?, 'desk', 'done', ?, ?)",
+        (NOON + MIN, a["id"], "去桌面上找小林：小林，拍到了。", "小林在桌面上拍了拍你的头"),
+    )
+    talking = house_now.see(db, house, me, [me], set(), now=NOON + pokes.IN_CHAT + MIN, chatting=True)
+    assert "：去桌面上找小林：小林，拍到了。（那是因为小林在桌面上拍了拍你的头）" in talking

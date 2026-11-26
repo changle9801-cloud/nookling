@@ -11,4 +11,7 @@ contextBridge.exposeInMainWorld("pet", {
   quit: () => ipcRenderer.send("quit"),
   onChoose: (fn) => ipcRenderer.on("choose", (_event, id) => fn(String(id))),
   onResetView: (fn) => ipcRenderer.on("reset-view", () => fn()),
+  onIdle: (fn) => ipcRenderer.on("idle", (_event, seconds) => fn(Number(seconds) || 0)), // lively.md, 127
+  onQuiet: (fn) => ipcRenderer.on("quiet", (_event, how) => fn(how === "day" ? "day" : Number(how) || 0)),
+  front: () => ipcRenderer.send("front"), // she came to find the owner: in front of the others for a moment
 });

@@ -1617,6 +1617,10 @@ def _which(db: Database, house: House, member: dict, decision: dict) -> str:
     if wanted in ids:
         return wanted
     mid = member["id"]
+    now = things.clock()
+    if _done_today(db, mid, now) >= EACH_A_DAY:  # only one that comes for her was on her menu (lively.md, 130): it,
+        # not the one in her room. Codex was sent to that one seven times and told she had been twice today.
+        ids = [cid for cid in ids if comes_for(store.state(db, cid), mid, now)] or ids
     here = house.where.get(mid, {}).get("room")
 
     def rank(cid: str) -> int:

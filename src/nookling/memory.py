@@ -28,6 +28,12 @@ LAYER_WORDS = {"experience": "经历", "knowledge": "认知", "thread": "没聊�
 TEXT_MAX = 300
 RECALL_CHARS = 1200
 FILL = 3  # with little that matches, the most recent lasting things about the owner come along anyway
+# (lively.md, 126) What she is answering counts more than the rest of what is going on: so much more for each of its
+# words. And of memories that are much the same thing (feeding the cat, every day), only so many come to mind, so
+# that one thing she does every day does not take the room of everything else.
+FOCUS = 2
+ALIKE = 0.25  # this share of their topic words in common: the same kind of thing
+ALIKE_MOST = 2  # of one kind, this many at most
 TAG = re.compile(r"[\[【]\s*记住\s*[:：]\s*([^\]】\n]{1,300})[\]】]")
 FOLLOW = re.compile(r"[\[【]\s*跟进\s*[:：]\s*([^\]】\n|｜]{1,40})[|｜]\s*([^\]】\n]{1,300})[\]】]")
 THREAD_DAYS = 14  # an open thread nobody took up this long after it was due is closed
@@ -501,6 +507,11 @@ def terms(text: str, names=()) -> set[str]:
     return out - STOP
 
 
+def _alike(a: set[str], b: set[str]) -> bool:
+    """Much the same thing, by the topic words two memories share."""
+    return bool(a and b) and len(a & b) / len(a | b) >= ALIKE
+
+
 def visible(db: Database, member_id: str) -> list[dict]:
     """What she can remember: her own and the family's, still current."""
     return db.all(
@@ -515,12 +526,20 @@ def candidates(db: Database, member_id: str) -> list[dict]:
 
 
 async def remember(
-    db: Database, member_id: str, about: str, *, names=(), limit: int = RECALL_CHARS, now: float | None = None
+    db: Database,
+    member_id: str,
+    about: str,
+    *,
+    names=(),
+    limit: int = RECALL_CHARS,
+    now: float | None = None,
+    focus: str = "",
 ) -> list[dict]:
     """What comes to her mind now: the recall engine the owner picked (plug-points.md, 5) is asked first, and
-    may take its time (a model working out what is near in meaning); else the home's own way."""
+    may take its time (a model working out what is near in meaning); else the home's own way. ``focus``: what
+    she is answering, part of ``about``, weighed more (lively.md, 126)."""
     theirs = await engines.recall(db, member_id, about, candidates(db, member_id))
-    return recall(db, member_id, about, names=names, limit=limit, now=now, theirs=theirs)
+    return recall(db, member_id, about, names=names, limit=limit, now=now, theirs=theirs, focus=focus)
 
 
 def recall(
@@ -534,19 +553,23 @@ def recall(
     theirs: list[dict] | None = None,
     touch: bool = True,
     rows: list[dict] | None = None,
+    focus: str = "",
 ) -> list[dict]:
     """The memories that come to mind now: explicitly pinned memories, then relevant experiences and facts
     (``about``: the conversation, or what she is thinking of doing), newest and most important first; or
     ``theirs``, a recall engine's picks, in its order. ``touch``: count them as used (not when replaying);
     ``rows``: what she could remember (a replay: what she had then). A faded one (``fade``) does not come up on a
     passing word: only when this touches it squarely (or an engine picked it for its meaning), still carrying
-    ``faded`` so it is shown as dim this once; having come to mind, it is clear again."""
+    ``faded`` so it is shown as dim this once; having come to mind, it is clear again. ``focus``: what she is
+    answering, whose words count ``FOCUS`` times more; and no more than ``ALIKE_MOST`` of one kind (lively.md, 126)."""
     now = clock() if now is None else now
     rows = candidates(db, member_id) if rows is None else rows
-    want = terms(about, names)
+    sharp = terms(focus, names)
+    want = terms(about, names) | sharp
 
     def score(m: dict) -> float:
-        hits = len(want & terms(f"{m['text']} {m['topic']}", names))
+        theirs_ = terms(f"{m['text']} {m['topic']}", names)
+        hits = len(want & theirs_) + (FOCUS - 1) * len(sharp & theirs_)
         days = max(0.0, (now - m["created"]) / 86400)
         return hits * 2 + m["importance"] + (1.0 if days < 3 else 0.5 if days < 14 else 0.0) - math.log1p(days) * 0.1
 
@@ -567,11 +590,16 @@ def recall(
             reverse=True,
         )
     )
-    picked, size = [], 0
+    picked, size, kinds = [], 0, []
     for m in always + matched:
         cost = len(m["text"]) + 20
         if size + cost > limit:
             continue
+        if theirs is None and m["id"] not in always_ids:  # an engine's picks are its own; pinned ones are promised
+            own = terms(f"{m['text']} {m['topic']}", names)
+            if sum(_alike(own, k) for k in kinds) >= ALIKE_MOST:
+                continue
+            kinds.append(own)
         picked.append(m)
         size += cost
     # Only the home's own recall fills sparse matches; an engine's empty or short selection is intentional.

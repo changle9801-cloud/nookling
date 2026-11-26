@@ -39,6 +39,7 @@ from . import (
     cares,
     catalog,
     connections,
+    desk,
     desktop_pet,
     door,
     engines,
@@ -81,6 +82,7 @@ from . import (
     thumbs,
     tidy,
     tools,
+    transcript,
     views,
 )
 from .conversation import Conversation, RoundConfig
@@ -335,7 +337,7 @@ def create_app(db: Database, setup_code: str | None = None, chat: Conversation |
 
     def whereabouts(speaker: dict, family: list[dict]) -> str:
         """What she can see of the home right now (lively.md, 2)."""
-        seen = house_now.see(db, house, speaker, family, doing.active, owner_word[0])
+        seen = house_now.see(db, house, speaker, family, doing.active, owner_word[0], chatting=True)
         return "\n".join([seen, *cares.words(db, speaker["id"])])
 
     def quiet(now: float) -> None:
@@ -357,6 +359,8 @@ def create_app(db: Database, setup_code: str | None = None, chat: Conversation |
             things_changed(force=True)
         elif event["type"] == "left":  # a small thing put down or taken away (belongings.py)
             hub.publish({"type": "left", "left": belongings.view(db, house)})
+        elif event["type"] == "pet":  # one of them came to find the owner on the desktop (desk.py)
+            hub.tell_quiet(event)
         else:
             hub.publish(event)
 
@@ -1444,7 +1448,38 @@ def create_app(db: Database, setup_code: str | None = None, chat: Conversation |
             "available": desktop_pet.shell() is not None,
             "running": bool(hub.quiet),
             "here": is_loopback(client(request)),  # whether she shows up on the screen this page is on
+            "desk": desk.view(db),  # the owner at the computer, and 先别打扰 (lively.md, 127)
         }
+
+    @app.post("/api/pet/desk")
+    def at_desk(body: dict) -> dict:
+        """The desktop shell (lively.md, 127): how long the computer has been left alone, in seconds, and nothing
+        else; or 先别打扰 (``quiet``: minutes, "day", or 0). Neither is the owner being home."""
+        if "idle" in body:
+            try:
+                desk.report(db, float(body["idle"]))
+            except (TypeError, ValueError):
+                raise HTTPException(400, "idle 要是秒数") from None
+        if "quiet" in body:
+            q = body["quiet"]
+            try:
+                desk.quiet(db, q if q == "day" else float(q or 0))
+            except (TypeError, ValueError):
+                raise HTTPException(400, "quiet 要是分钟数或 day") from None
+        return desk.view(db)
+
+    @app.post("/api/pet/reply")
+    async def reply_on_desk(body: dict) -> dict:
+        """The owner answers her from the desktop (lively.md, 127): said in the family chat, to her."""
+        member = members.get(db, str(body.get("member") or ""))
+        if member is None:
+            raise HTTPException(404, "家里没有这个人")
+        text = str(body.get("text") or "").strip()
+        if not text:
+            raise HTTPException(400, "说点什么吧")
+        if len(text) > 2000:
+            raise HTTPException(400, "一次最多 2000 个字")
+        return chat.say(text, via=transcript.DESK, addressed=[member["id"]]).to_json()
 
     @app.get("/api/pet")
     def read_pet(request: Request) -> dict:
@@ -2379,19 +2414,42 @@ def create_app(db: Database, setup_code: str | None = None, chat: Conversation |
         m = members.get(db, str(body.get("member") or ""))
         if m is None:
             raise HTTPException(404, "家里没有这个人")
+        topic = " ".join(str(body.get("topic") or "").split())[:200]
+        if body.get("hand"):  # with the 画笔, by her own hand (lively.md, 129)
+            if m["id"] not in drawing.painters(db):
+                raise HTTPException(400, f"先在设置里允许{m['name']}拿画笔画画")
+            if drawing.hand_left(db, m["id"]) <= 0:
+                raise HTTPException(400, f"{m['name']}今天手绘画满了")
+            if m["id"] in doing.active:
+                raise HTTPException(400, f"{m['name']}正在忙别的")
+            task = asyncio.get_running_loop().create_task(
+                doing.do(m, "paint", trigger="主人让她拿画笔画一张", details={"topic": topic} if topic else {})
+            )
+            playing.add(task)
+            task.add_done_callback(playing.discard)
+            return {"started": True}
         if not drawing.can_draw(db, m["id"]):
             raise HTTPException(400, f"先在设置里允许{m['name']}画画，并且要有画笔")
         if drawing.left_today(db, m["id"]) <= 0:
             raise HTTPException(400, f"{m['name']}今天画满了")
         if m["id"] in doing.active:
             raise HTTPException(400, f"{m['name']}正在忙别的")
-        topic = " ".join(str(body.get("topic") or "").split())[:200]
         task = asyncio.get_running_loop().create_task(
             doing.do(m, "draw", trigger="主人让她画一张", details={"topic": topic} if topic else {})
         )
         playing.add(task)
         task.add_done_callback(playing.discard)
         return {"started": True}
+
+    # 画笔 (lively.md, 129): how one painted by hand was painted, stroke by stroke, to be shown again.
+    @app.get("/api/drawings/strokes/{file}")
+    def drawing_strokes(file: str) -> dict:
+        found = drawing.hand.strokes_of(db.path.parent / "images", file)
+        if found is None:
+            raise HTTPException(404, "这张不是拿画笔画的")
+        row = db.one("SELECT member, label FROM drawings WHERE file = ?", (file,))
+        m = members.get(db, row["member"]) if row else None
+        return {**found, "title": row["label"] if row else "", "name": m["name"] if m else ""}
 
     # 画画 (n4h-drawing.md, 4): a drawing into the sticker library, when the owner says so.
     @app.post("/api/drawings/sticker")

@@ -17,7 +17,17 @@
     .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px;
       background: var(--paper); border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); transform: rotate(45deg); }
     .bubble[hidden], .heart[hidden] { display: none; }
+    .bubble .pet-paint { display: block; width: 150px; height: 150px; margin: 2px auto 4px; border-radius: 6px; background: #fbf8f1; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
     .bubble.said { border-color: var(--who); }
+    .bubble .answer { display: block; margin: 4px 0 0 auto; padding: 1px 8px; border: 1px solid var(--who); border-radius: 9px;
+      background: transparent; color: var(--who); font: inherit; font-size: 12px; cursor: pointer; }
+    .bubble .answer:hover { background: var(--who); color: #fff; }
+    .reply { position: absolute; left: 8px; right: 8px; bottom: 46px; z-index: 6; display: flex; gap: 4px; padding: 4px;
+      border-radius: 12px; background: var(--paper); border: 1px solid var(--who); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }
+    .reply[hidden] { display: none; }
+    .reply textarea { flex: 1; min-width: 0; height: 34px; resize: none; border: 0; outline: 0; background: transparent;
+      font: inherit; color: inherit; user-select: text; }
+    .reply button { flex: none; padding: 0 10px; border: 0; border-radius: 9px; background: var(--who); color: #fff; font: inherit; cursor: pointer; }
     .tag { position: absolute; left: 8px; right: 8px; bottom: 6px; text-align: center; pointer-events: none; }
     .tag b { display: inline-block; padding: 1px 8px; border-radius: 9px; background: var(--who); color: #fff; font-weight: 600; }
     .tag span { display: block; margin-top: 2px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 6px rgba(0, 0, 0, 0.35);
@@ -53,6 +63,7 @@
   <div class="tag" id="tag"><b id="name"></b><span id="doing"></span></div>
   <div class="menu" id="menu" hidden></div>
   <div class="acts" id="acts" hidden></div>
+  <div class="reply" id="reply" hidden><textarea id="reply-text" maxlength="2000" rows="2"></textarea><button type="button" id="reply-send">发</button></div>
   <script type="module" src="/static/pet.js"></script>
 </body>
 </html>

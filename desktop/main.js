@@ -9,8 +9,12 @@
 //
 // Or from the home itself: 设置 → 桌面小人 (lively.md, 119). The home starts this with --member (whom to show) and
 // the session to start signed in with in NOOKLING_PET_COOKIE, and closes it by telling the page.
+//
+// Once a minute the page is told how many seconds the computer has been left alone (no key, no mouse), and tells
+// the home: that is how the family knows the owner is at the computer (lively.md, 127). Only that number; and only
+// while she is out, not hidden. 先别打扰 in the menu: nobody comes to find the owner for a while.
 
-const { app, BrowserWindow, Menu, Tray, ipcMain, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, ipcMain, powerMonitor, screen, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -24,6 +28,7 @@ const KEPT = 400 * 86400; // seconds the handed session's cookie is kept (the ho
 const WIDE = 240, HIGH = 330;
 const GAP = 16; // px from the right edge of the screen
 const RETRY = 5000; // ms: the home not up yet, try again
+const IDLE_EVERY = 60 * 1000; // ms between telling the home how long the computer has been left alone
 
 let pet = null, login = null, tray = null, people = [], current = "";
 
@@ -102,7 +107,13 @@ async function openPet() {
   pet.on("show", dressTray);
   pet.on("hide", dressTray);
   pet.on("closed", () => { pet = null; });
+  pet.webContents.on("did-finish-load", tellIdle);
   pet.loadURL(`${HOME}/static/pet.html${current ? `?member=${encodeURIComponent(current)}` : ""}`);
+}
+
+// How long the computer has been left alone, for the home (lively.md, 127): only while she is out.
+function tellIdle() {
+  if (pet && !pet.isDestroyed() && pet.isVisible()) pet.webContents.send("idle", powerMonitor.getSystemIdleTime());
 }
 
 function openLogin() {
@@ -127,6 +138,14 @@ function menu() {
     ...(people.length ? [{ type: "separator" }] : []),
     { label: pet?.isVisible() ? "藏起来" : "出来", click: () => (pet?.isVisible() ? pet.hide() : pet?.showInactive()) },
     { label: "视角复位", click: () => pet?.webContents.send("reset-view") },
+    {
+      label: "先别打扰",
+      submenu: [
+        { label: "一小时", click: () => pet?.webContents.send("quiet", 60) },
+        { label: "到明天早上", click: () => pet?.webContents.send("quiet", "day") },
+        { label: "可以来找我了", click: () => pet?.webContents.send("quiet", 0) },
+      ],
+    },
     { label: "一直在最上面", type: "checkbox", checked: top, click: (item) => { pet?.setAlwaysOnTop(item.checked); save({ onTop: item.checked }); } },
     {
       label: "回到右下角",
@@ -174,6 +193,7 @@ ipcMain.on("menu", (e) => { if (from(e)) menu().popup({ window: pet }); });
 ipcMain.on("login", (e) => { if (from(e)) openLogin(); });
 ipcMain.on("logged-in", (e) => { if (from(e)) login?.close(); });
 ipcMain.on("quit", (e) => { if (from(e)) app.quit(); }); // turned off in 设置
+ipcMain.on("front", (e) => { if (from(e) && pet.isVisible()) pet.moveTop(); }); // she came to find the owner
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -189,5 +209,6 @@ if (!app.requestSingleInstanceLock()) {
     tray.on("click", () => (pet?.isVisible() ? pet.hide() : pet?.showInactive()));
     dressTray();
     openPet();
+    setInterval(tellIdle, IDLE_EVERY);
   });
 }
